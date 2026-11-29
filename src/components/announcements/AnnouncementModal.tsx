@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Modal } from "@/components/ui/modal";
 import { Announcement } from "@/types/announcements";
 import { AnnouncementMarkdown } from "./AnnouncementMarkdown";
@@ -16,6 +17,7 @@ interface AnnouncementModalProps {
 
 export function AnnouncementModal({ announcement, open, onClose, onCta }: AnnouncementModalProps) {
   const { title, body, imageUrl, cta, dismissible } = announcement;
+  const [ratio, setRatio] = useState(16 / 9);
   // const style = VARIANT_STYLES[variant];
 
   return (
@@ -44,8 +46,22 @@ export function AnnouncementModal({ announcement, open, onClose, onCta }: Announ
     >
       <div className="flex flex-col gap-4">
         {imageUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={imageUrl} alt="" className="w-full max-h-56 rounded-xl object-cover" />
+          // El marco toma la proporción de la imagen, acotada entre 9:16 y 16:9; fuera de ese rango se ve completa con bandas
+          <div
+            className="mx-auto w-full max-h-[60vh] overflow-hidden rounded-xl bg-black/5"
+            style={{ aspectRatio: ratio }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={imageUrl}
+              alt=""
+              className="h-full w-full object-contain"
+              onLoad={(e) => {
+                const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+                if (w && h) setRatio(Math.min(16 / 9, Math.max(9 / 16, w / h)));
+              }}
+            />
+          </div>
         )}
         <AnnouncementMarkdown content={body} />
       </div>
