@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ChefHat } from 'lucide-react';
 import { WorkerKitchen } from '@/types/worker';
+import { isKitchenActive, kitchenLabel } from '@/utils/kitchenActive';
 import { Modal } from '@/components/ui/modal';
 
 interface AssignKitchenModalProps {
@@ -61,8 +62,9 @@ export const AssignKitchenModal: React.FC<AssignKitchenModalProps> = ({
           {kitchens.map((kitchen) => (
             <button
               key={kitchen.id}
+              disabled={!isKitchenActive(kitchen)}
               onClick={() => setSelected(kitchen.id)}
-              className={`w-full flex items-center gap-3 p-3 rounded-xl border transition-colors text-left ${
+              className={`disabled:opacity-50 disabled:cursor-not-allowed w-full flex items-center gap-3 p-3 rounded-xl border transition-colors text-left ${
                 selected === kitchen.id
                   ? 'border-primary-red bg-primary-red/5'
                   : 'border-transparent hover:bg-neutral-black-10'
@@ -72,7 +74,7 @@ export const AssignKitchenModal: React.FC<AssignKitchenModalProps> = ({
                 <ChefHat size={15} className="text-primary-red" />
               </div>
               <div>
-                <p className="text-sm font-semibold text-neutral-black-80">{kitchen.name}</p>
+                <p className="text-sm font-semibold text-neutral-black-80">{kitchenLabel(kitchen)}</p>
                 {kitchen.location && <p className="text-xs text-neutral-black-50">{kitchen.location}</p>}
               </div>
               {selected === kitchen.id && (

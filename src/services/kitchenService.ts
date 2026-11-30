@@ -1,4 +1,4 @@
-import { Kitchen, KitchenOpenStatus } from '@/types/kitchens';
+import { Kitchen, KitchenOpenStatus, KitchenStatus } from '@/types/kitchens';
 import { getApiUrl } from '@/utils/apiUrl';
 
 interface KitchenResponse {
@@ -57,5 +57,27 @@ export class KitchenService {
     }
 
     return await response.json();
+  }
+
+  /** Lista completa (admin): incluye inactivas y el campo `open` calculado en el servidor */
+  static async getAllAdmin(token: string): Promise<KitchenResponse> {
+    const response = await fetch(`${this.API_URL}api/v2/kitchens?limit=50`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) throw new Error('Error al cargar las cocinas');
+    return response.json();
+  }
+
+  /** Activa o desactiva una cocina (solo admin) */
+  static async updateStatus(token: string, id: string, status: Extract<KitchenStatus, 'active' | 'inactive'>): Promise<void> {
+    const response = await fetch(`${this.API_URL}api/v2/kitchens/${id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ status }),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error((err as { message?: string }).message || 'No se pudo cambiar el estado de la cocina');
+    }
   }
 }

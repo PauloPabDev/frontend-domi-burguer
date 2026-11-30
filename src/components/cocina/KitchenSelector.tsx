@@ -2,6 +2,7 @@
 
 import { ChefHat, Loader2 } from 'lucide-react';
 import { WorkerKitchen } from '@/types/worker';
+import { isKitchenActive } from '@/utils/kitchenActive';
 
 interface KitchenSelectorProps {
   kitchens: WorkerKitchen[];
@@ -36,8 +37,9 @@ export const KitchenSelector: React.FC<KitchenSelectorProps> = ({ kitchens, load
           kitchens.map((kitchen) => (
             <button
               key={kitchen.id}
+              disabled={!isKitchenActive(kitchen)}
               onClick={() => onSelect(kitchen.id)}
-              className="w-full flex items-center gap-3 p-4 rounded-2xl border border-neutral-black-20 bg-white hover:border-primary-red hover:bg-primary-red/5 transition-colors text-left"
+              className="w-full flex items-center gap-3 p-4 rounded-2xl border border-neutral-black-20 bg-white hover:border-primary-red hover:bg-primary-red/5 transition-colors text-left disabled:opacity-50 disabled:hover:border-neutral-black-20 disabled:hover:bg-white disabled:cursor-not-allowed"
             >
               <div className="w-10 h-10 rounded-full bg-primary-red/10 flex items-center justify-center shrink-0">
                 <ChefHat size={18} className="text-primary-red" />
@@ -48,6 +50,9 @@ export const KitchenSelector: React.FC<KitchenSelectorProps> = ({ kitchens, load
                   <p className="text-xs text-neutral-black-50">{kitchen.location}</p>
                 )}
               </div>
+              <span className={`ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full ${isKitchenActive(kitchen) ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                {isKitchenActive(kitchen) ? 'Activa' : 'Inactiva'}
+              </span>
             </button>
           ))
         )}

@@ -2,6 +2,7 @@
 
 import { useId } from 'react';
 import type { NuevaOrdenForm } from './types';
+import { isKitchenActive, kitchenLabel } from '@/utils/kitchenActive';
 
 export function SedeSelect({ form }: { form: NuevaOrdenForm }) {
   const id = useId();
@@ -18,7 +19,7 @@ export function SedeSelect({ form }: { form: NuevaOrdenForm }) {
       >
         <option value="">Automática</option>
         {kitchens.map((k) => (
-          <option key={k.id} value={k.id}>{k.name}</option>
+          <option key={k.id} value={k.id} disabled={!isKitchenActive(k)}>{kitchenLabel(k)}</option>
         ))}
       </select>
       {!selectedKitchenId && kitchen && (

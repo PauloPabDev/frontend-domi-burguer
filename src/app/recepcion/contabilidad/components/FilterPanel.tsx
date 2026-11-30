@@ -4,6 +4,7 @@ import { Bike, Filter, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { WorkerKitchen } from '@/types/worker';
+import { isKitchenActive, kitchenLabel } from '@/utils/kitchenActive';
 import { formatLocalDateTime } from '../utils';
 
 interface QuickFilter {
@@ -48,9 +49,9 @@ export function FilterPanel({
       {/* Cocina */}
       <div>
         <label className="block text-xs font-semibold text-neutral-black-50 mb-1">Cocina</label>
-        {kitchens.length === 1 ? (
+        {kitchens.length === 1 && isKitchenActive(kitchens[0]) ? (
           <div className="w-full h-10 rounded-full border-[1.5px] border-neutral-black-20 px-4 text-sm font-semibold text-neutral-black-80 flex items-center">
-            {kitchens[0].name}
+            {kitchenLabel(kitchens[0])}
           </div>
         ) : (
         <select
@@ -60,7 +61,7 @@ export function FilterPanel({
         >
           <option value="">Selecciona una cocina…</option>
           {kitchens.map((k) => (
-            <option key={k.id} value={k.id}>{k.name}</option>
+            <option key={k.id} value={k.id}>{kitchenLabel(k)}</option>
           ))}
         </select>
         )}
