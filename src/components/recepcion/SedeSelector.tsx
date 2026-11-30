@@ -2,6 +2,7 @@
 
 import { ChefHat } from 'lucide-react';
 import { WorkerKitchen } from '@/types/worker';
+import { isKitchenActive, kitchenLabel } from '@/utils/kitchenActive';
 
 interface SedeSelectorProps {
   kitchens: WorkerKitchen[];
@@ -27,7 +28,7 @@ export function SedeSelector({ kitchens, loading, value, detectedKitchen, onChan
         <option value="">Automático</option>
         {loading && <option disabled>Cargando sedes...</option>}
         {kitchens.map((k) => (
-          <option key={k.id} value={k.id}>{k.name}</option>
+          <option key={k.id} value={k.id} disabled={!isKitchenActive(k)}>{kitchenLabel(k)}</option>
         ))}
       </select>
       {!value && detectedKitchen && (

@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { WorkerKitchen } from '@/types/worker';
 import { WorkerOrderService } from '@/services/workerOrderService';
+import { isKitchenActive } from '@/utils/kitchenActive';
 
 const STORAGE_KEY = 'domi_kitchen_id';
 
@@ -57,14 +58,15 @@ export const useKitchenSelector = () => {
   }, []);
 
   // Si la cocina seleccionada (p.ej. persistida de una sesión previa) ya no
-  // está entre las cocinas permitidas, se limpia la selección. Con una sola
-  // cocina permitida, se selecciona sola; con varias, el usuario debe elegir.
+  // está entre las cocinas permitidas o fue desactivada, se limpia la selección.
+  // Con una sola cocina activa, se selecciona sola; con varias, el usuario debe elegir.
   useEffect(() => {
     if (loading) return;
-    if (selectedKitchenId && !kitchens.some((k) => k.id === selectedKitchenId)) {
-      selectKitchen(kitchens.length === 1 ? kitchens[0].id : null);
-    } else if (!selectedKitchenId && kitchens.length === 1) {
-      selectKitchen(kitchens[0].id);
+    const active = kitchens.filter(isKitchenActive);
+    if (selectedKitchenId && !active.some((k) => k.id === selectedKitchenId)) {
+      selectKitchen(active.length === 1 ? active[0].id : null);
+    } else if (!selectedKitchenId && active.length === 1) {
+      selectKitchen(active[0].id);
     }
   }, [loading, kitchens, selectedKitchenId, selectKitchen]);
 

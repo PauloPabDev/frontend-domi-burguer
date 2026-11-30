@@ -207,7 +207,7 @@ export class WorkerOrderService {
   }
 
   static async getKitchensList(token: string): Promise<{ body: WorkerKitchen[] }> {
-    const response = await fetch(`${this.API_URL}api/v2/kitchens`, {
+    const response = await fetch(`${this.API_URL}api/v2/kitchens?limit=50`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!response.ok) throw new Error('Error al obtener cocinas');

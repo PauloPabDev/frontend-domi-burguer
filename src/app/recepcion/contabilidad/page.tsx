@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useContabilidad } from '@/hooks/reception/useContabilidad';
 import { useKitchenSelector } from '@/hooks/kitchen/useKitchenSelector';
 import { useEnrichedOrders } from '@/hooks/useEnrichedOrders';
+import { isKitchenActive } from '@/utils/kitchenActive';
 import { calculateStats } from './calculateStats';
 import { getStartOfDay, getEndOfDay, normalize } from './utils';
 import { FilterPanel } from './components/FilterPanel';
@@ -17,7 +18,16 @@ import { RecepcionOrderDetailModal } from '@/components/recepcion/RecepcionOrder
 
 export default function ContabilidadPage() {
   const { orders: rawOrders, loading, error, fetchOrders } = useContabilidad();
-  const { kitchens, selectedKitchenId, selectKitchen } = useKitchenSelector();
+  const { kitchens, selectedKitchenId: operativeKitchenId, selectKitchen } = useKitchenSelector();
+  // Una cocina inactiva se puede consultar (histórico) pero no puede ser la cocina de trabajo:
+  // por eso se guarda aquí y no en el selector global, que la descartaría y movería el socket.
+  const [inactiveKitchenId, setInactiveKitchenId] = useState<string | null>(null);
+  const selectedKitchenId = inactiveKitchenId ?? operativeKitchenId;
+  const handleSelectKitchen = (id: string | null) => {
+    const inactive = !!id && !isKitchenActive(kitchens.find((k) => k.id === id) ?? {});
+    setInactiveKitchenId(inactive ? id : null);
+    if (!inactive) selectKitchen(id);
+  };
   const allOrders = useEnrichedOrders(rawOrders, kitchens);
   const [startDate, setStartDate] = useState(() => getStartOfDay());
   const [endDate, setEndDate] = useState(() => getEndOfDay());
@@ -115,7 +125,7 @@ export default function ContabilidadPage() {
       <FilterPanel
         kitchens={kitchens}
         selectedKitchenId={selectedKitchenId}
-        onSelectKitchen={selectKitchen}
+        onSelectKitchen={handleSelectKitchen}
         startDate={startDate}
         endDate={endDate}
         onStartDateChange={setStartDate}

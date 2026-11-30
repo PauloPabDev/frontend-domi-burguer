@@ -78,6 +78,10 @@ export const KitchenModal = ({ isOpen, onClose, handleBackButton = true }: Kitch
       <div className="flex flex-col-reverse lg:flex-row gap-2 lg:gap-6 h-full">
         <div className="flex flex-1 flex-col">
           <div className="flex flex-col gap-3 lg:gap-4">
+            <p role="note" className="rounded-xl bg-accent-yellow-40 px-4 py-3 text-sm body-font text-neutral-black-80">
+              <strong>Cerramos nuestra sede de Itagüí.</strong> Gracias por habernos acompañado; ahora te atendemos desde la sede que ves aquí.
+            </p>
+
             {/* Selector de cocina */}
             <Select
               value={selectedKitchen?.id}

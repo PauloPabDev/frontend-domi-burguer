@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ChefHat } from 'lucide-react';
 import { WorkerKitchen } from '@/types/worker';
+import { kitchenLabel } from '@/utils/kitchenActive';
 import { Modal } from '@/components/ui/modal';
 
 interface EditKitchensModalProps {
@@ -65,7 +66,7 @@ export const EditKitchensModal: React.FC<EditKitchensModalProps> = ({
                   className="w-4 h-4 accent-red-600"
                 />
                 <div>
-                  <p className="text-sm font-semibold text-neutral-black-80">{kitchen.name}</p>
+                  <p className="text-sm font-semibold text-neutral-black-80">{kitchenLabel(kitchen)}</p>
                   {kitchen.location && <p className="text-xs text-neutral-black-50">{kitchen.location}</p>}
                 </div>
               </label>

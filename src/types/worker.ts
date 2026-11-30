@@ -1,6 +1,7 @@
 import { DeliveryAddress, OrderItem, OrderStatus, PaymentMethod, Payment } from './orders';
 
 import { Location } from './locations';
+import { KitchenStatus } from './kitchens';
 
 export interface WorkerOrder {
   id: string;
@@ -93,6 +94,7 @@ export const PAYMENT_STATUS_LABELS: Record<string, string> = {
 export interface WorkerKitchen {
   id: string;
   name: string;
+  status?: KitchenStatus;
   location?: string;
   locationId?: string;
 }

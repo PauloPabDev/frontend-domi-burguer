@@ -31,7 +31,7 @@ export const WorkingOnModal = ({ isOpen, onClose }: ModalProps) => {
           Próximamente podrás registrarte para que tus pedidos sean más fácil y elegir desde qué cocina quieres que salga tu pedido.
         </p>
         <p className="text-neutral-600">
-          Actualmente contamos con 2 sedes en el área metropolitana:
+          Cerramos nuestra sede de Itagüí. Actualmente te atendemos desde:
         </p>
         <div className="text-neutral-600 space-y-2">
           <a
@@ -42,15 +42,6 @@ export const WorkingOnModal = ({ isOpen, onClose }: ModalProps) => {
           >
             <strong>📍 Sede Norte:</strong><br />
             Barrio Pedregal – Tv. 103A #74A-94 (Cerca de Comfama Pedregal)
-          </a>
-          <a
-            href="https://maps.app.goo.gl/8uqEf6W9qg5yp62AA"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block hover:text-primary-red transition-colors"
-          >
-            <strong>📍 Sede Sur:</strong><br />
-            Itagüí – Cl. 84A #52D-53 (Cerca del Parque Chimeneas)
           </a>
         </div>
         <div className="flex justify-center">

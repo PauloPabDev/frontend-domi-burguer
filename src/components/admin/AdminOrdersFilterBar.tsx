@@ -4,6 +4,7 @@ import { Filter, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { WorkerKitchen, STATUS_CONFIG } from '@/types/worker';
+import { kitchenLabel } from '@/utils/kitchenActive';
 import { OrderStatus } from '@/types/orders';
 import { formatLocalDateTime } from '@/lib/dates';
 import { cn } from '@/lib/utils';
@@ -62,7 +63,7 @@ export function AdminOrdersFilterBar({
           >
             <option value="">Todas las cocinas</option>
             {kitchens.map((k) => (
-              <option key={k.id} value={k.id}>{k.name}</option>
+              <option key={k.id} value={k.id}>{kitchenLabel(k)}</option>
             ))}
           </select>
         </div>
