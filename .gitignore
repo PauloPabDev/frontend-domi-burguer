@@ -53,3 +53,6 @@ public/swe-worker-*.js.map
 
 # precios generados desde la API (scripts/sync-products.mjs)
 /src/data/prices.generated.json
+
+# archivos de diseño de Figma
+/figma
