@@ -5,6 +5,8 @@ import { OrderCommentField } from './OrderCommentField';
 import { OrderSummaryLines } from './OrderSummaryLines';
 import { OrderTotals } from './OrderTotals';
 import { PaymentSelector } from './PaymentSelector';
+import { OptionalSelect } from '@/components/ui/OptionalSelect';
+import { CONTACT_CHANNELS } from '@/utils/measurement';
 import { SedeSelect } from './SedeSelect';
 import { SubmitChecklist } from './SubmitChecklist';
 import type { GoToStepProps, StepProps } from './types';
@@ -56,6 +58,9 @@ export function StepConfirmar({ form, onGoToStep }: StepProps & GoToStepProps) {
       <section className={cardClass}><SedeSelect form={form} /></section>
       <section className={cardClass}><PaymentSelector form={form} /></section>
       <section className={cardClass}><OrderCommentField form={form} /></section>
+      <section className={cardClass}>
+        <OptionalSelect label="¿Por dónde pidió?" value={form.contact} options={CONTACT_CHANNELS} onChange={form.setContact} />
+      </section>
       <SubmitChecklist form={form} />
     </div>
   );

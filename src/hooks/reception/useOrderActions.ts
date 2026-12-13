@@ -37,7 +37,7 @@ export function useOrderActions(onDone: () => void) {
       run('Error al registrar pago', (t) => WorkerOrderService.markPaid(t, id), ['Pago confirmado']),
     onAdminPaymentChange: (id: string, prevMethod: string, change: PaymentChange) =>
       run('Error al corregir el pago', (t) => WorkerOrderService.adminChangePayment(t, id, prevMethod, change), ['Pago corregido']),
-    onDelete: (id: string) =>
-      run('Error al cancelar orden', (t) => WorkerOrderService.deleteOrder(t, id), ['Orden cancelada', 'La orden fue eliminada correctamente.'], false),
+    onDelete: (id: string, reason?: string) =>
+      run('Error al cancelar orden', (t) => WorkerOrderService.deleteOrder(t, id, reason), ['Orden cancelada', 'La orden fue eliminada correctamente.'], false),
   };
 }

@@ -49,6 +49,8 @@ function useFormCart() {
       track('order_success', {
         order_id: result.body.id,
         total: getTotal(),
+        revenue: getTotal(), // Umami arma con esto el reporte de ingresos
+        currency: 'COP',
         subtotal: getSubtotal(),
         payment_method: formData.paymentMethod,
         item_count: items.length,

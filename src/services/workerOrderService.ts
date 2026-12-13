@@ -11,6 +11,7 @@ export interface AdminOrderPayload {
   orderItems: Array<{ id: string; complements?: Array<{ id: string }> }>;
   delivery: { price: number; distance: number };
   assignedKitchenId?: string;
+  attribution?: { contacto: string };
 }
 
 export interface DeliveryInfo {
@@ -230,8 +231,9 @@ export class WorkerOrderService {
     return response.json();
   }
 
-  static async deleteOrder(token: string, orderId: string): Promise<void> {
-    const response = await fetch(`${this.API_URL}api/v2/orders/${orderId}`, {
+  static async deleteOrder(token: string, orderId: string, reason?: string): Promise<void> {
+    const query = reason ? `?reason=${encodeURIComponent(reason)}` : '';
+    const response = await fetch(`${this.API_URL}api/v2/orders/${orderId}${query}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });

@@ -16,6 +16,8 @@ import { OrderClientChip } from '@/components/ui/OrderClientChips';
 import { AssignCourierPopover } from '@/components/recepcion/AssignCourierPopover';
 import { AssignKitchenModal } from '@/components/recepcion/AssignKitchenModal';
 import { PaymentChangeModal } from '@/components/recepcion/PaymentChangeModal';
+import { OptionalSelect } from '@/components/ui/OptionalSelect';
+import { CANCEL_REASONS } from '@/utils/measurement';
 
 interface AdminOrderPanelProps {
   order: WorkerOrder;
@@ -30,7 +32,7 @@ interface AdminOrderPanelProps {
   onMarkPaid: (orderId: string) => Promise<void>;
   /** Corrección de admin: método aunque el pago esté aprobado y cualquier estado */
   onAdminPaymentChange: (orderId: string, previousMethod: string, change: PaymentChange) => Promise<void>;
-  onDelete: (orderId: string) => Promise<void>;
+  onDelete: (orderId: string, reason?: string) => Promise<void>;
 }
 
 const SECTION = 'border-t border-neutral-black-10 px-5 py-4';
@@ -58,6 +60,7 @@ export function AdminOrderPanel({
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
   const courierButtonRef = useRef<HTMLButtonElement>(null);
 
   const clientName = order.client?.name ?? order.user?.name;
@@ -72,7 +75,7 @@ export function AdminOrderPanel({
     if (!confirmingDelete) { setConfirmingDelete(true); return; }
     setDeleting(true);
     try {
-      await onDelete(order.id);
+      await onDelete(order.id, cancelReason || undefined);
       onClose();
     } finally {
       setDeleting(false);
@@ -182,6 +185,11 @@ export function AdminOrderPanel({
 
         {/* Cancelar orden */}
         <div className={SECTION}>
+          {confirmingDelete && (
+            <div className="mb-2">
+              <OptionalSelect label="Motivo de la cancelación" value={cancelReason} options={CANCEL_REASONS} onChange={setCancelReason} />
+            </div>
+          )}
           <button
             type="button"
             onClick={handleDelete}

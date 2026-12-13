@@ -1,3 +1,5 @@
+import type { Attribution } from '@/utils/measurement';
+
 interface OrderPayload {
   name?: string;
   phone?: string;
@@ -20,6 +22,7 @@ interface OrderPayload {
   }[];
   paymentMethod: string;
   origin?: string;
+  attribution?: Attribution;
 }
 
 export type { OrderPayload };

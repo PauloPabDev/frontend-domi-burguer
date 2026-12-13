@@ -7,6 +7,8 @@ import { WorkerOrder } from '@/types/worker';
 import { Modal, ModalHeader } from '@/components/ui/modal';
 import { OrderStatusTimeline } from '@/components/ui/OrderStatusTimeline';
 import { cn } from '@/lib/utils';
+import { OptionalSelect } from '@/components/ui/OptionalSelect';
+import { CANCEL_REASONS } from '@/utils/measurement';
 
 export interface OrderNumberMenuProps {
   order: WorkerOrder;
@@ -14,7 +16,7 @@ export interface OrderNumberMenuProps {
   /** Sin valor no se muestra "Cambiar cocina" (solo recepción) */
   onOpenKitchenModal?: () => void;
   /** Sin valor no se muestra "Cancelar orden" (solo recepción) */
-  onDelete?: () => Promise<void>;
+  onDelete?: (reason?: string) => Promise<void>;
   /** apply: admin cambia el pago · request: recepción solicita el cambio. Sin valor no se muestra. */
   paymentChangeMode?: 'apply' | 'request';
   onOpenPaymentChange?: () => void;
@@ -61,6 +63,7 @@ export function OrderNumberMenu({
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [reason, setReason] = useState('');
 
   const handleCopyId = () => {
     navigator.clipboard.writeText(order.id);
@@ -72,7 +75,7 @@ export function OrderNumberMenu({
     if (!confirming) { setConfirming(true); return; }
     setLoading(true);
     try {
-      await onDelete?.();
+      await onDelete?.(reason || undefined);
       onClose();
     } finally {
       setLoading(false);
@@ -148,6 +151,12 @@ export function OrderNumberMenu({
                 </span>
               </span>
             </ActionRow>
+          )}
+
+          {onDelete && confirming && (
+            <div className="px-4 py-3">
+              <OptionalSelect label="Motivo de la cancelación" value={reason} options={CANCEL_REASONS} onChange={setReason} />
+            </div>
           )}
 
           {onDelete && confirming && (

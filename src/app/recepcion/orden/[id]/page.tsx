@@ -36,8 +36,8 @@ export default function RecepcionOrdenPage({ params }: { params: Promise<{ id: s
           onStatusChange={actions.onStatusChange}
           onAssignCourier={actions.onAssignCourier}
           onAssignKitchen={actions.onAssignKitchen}
-          onDelete={async (orderId) => {
-            await actions.onDelete(orderId);
+          onDelete={async (orderId, reason) => {
+            await actions.onDelete(orderId, reason);
             router.replace('/recepcion');
           }}
           onPaymentMethodChange={actions.onPaymentMethodChange}

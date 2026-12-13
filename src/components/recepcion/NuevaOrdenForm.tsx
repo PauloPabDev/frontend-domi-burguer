@@ -11,6 +11,8 @@ import { PersonaOrdersSection } from './cliente/PersonaOrdersSection';
 import { UbicacionesCliente } from './UbicacionesCliente';
 import { ProductoSelector } from './ProductoSelector';
 import { SedeSelector } from './SedeSelector';
+import { OptionalSelect } from '@/components/ui/OptionalSelect';
+import { CONTACT_CHANNELS } from '@/utils/measurement';
 import { ResumenPedido } from './ResumenPedido';
 import { FormCard } from './FormCard';
 import { PaymentMethodsSection } from '@/components/cart/PaymentMethodsSection';
@@ -198,6 +200,10 @@ export function NuevaOrdenForm() {
               onChangeQuantity={form.changeQuantity}
               onEditComplements={handleOpenComplementEditor}
             />
+          </FormCard>
+
+          <FormCard>
+            <OptionalSelect label="¿Por dónde pidió?" value={form.contact} options={CONTACT_CHANNELS} onChange={form.setContact} />
           </FormCard>
 
           <FormCard>

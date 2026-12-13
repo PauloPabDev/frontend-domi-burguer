@@ -50,7 +50,7 @@ interface RecepcionOrderCardProps {
   onStatusChange: (orderId: string, prev: OrderStatus, next: OrderStatus) => Promise<void>;
   onAssignCourier: (orderId: string, courierId: string | null) => Promise<void>;
   onAssignKitchen: (orderId: string, kitchenId: string) => Promise<void>;
-  onDelete: (orderId: string) => Promise<void>;
+  onDelete: (orderId: string, reason?: string) => Promise<void>;
   /** Cambiar el método mientras el pago no esté aprobado (cobro normal): recepción y admin */
   onPaymentMethodChange?: (orderId: string, previousMethod: string, method: string) => Promise<void>;
   /** Aprobar el pago (cobro normal): recepción y admin */
@@ -435,7 +435,7 @@ export const RecepcionOrderCard: React.FC<RecepcionOrderCardProps> = ({
           onClose={() => setShowOrderMenu(false)}
           // En solo lectura el menú queda con línea de tiempo y copiar ID
           onOpenKitchenModal={readOnly ? undefined : () => setShowKitchenModal(true)}
-          onDelete={readOnly ? undefined : () => onDelete(order.id)}
+          onDelete={readOnly ? undefined : (reason) => onDelete(order.id, reason)}
           paymentChangeMode={readOnly ? undefined : paymentChangeMode}
           onOpenPaymentChange={() => setShowPaymentModal(true)}
           detailHref={`/recepcion/orden/${order.id}`}

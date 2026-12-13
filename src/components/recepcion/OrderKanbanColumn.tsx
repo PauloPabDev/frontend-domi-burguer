@@ -14,7 +14,7 @@ interface OrderKanbanColumnProps {
   onStatusChange: (orderId: string, prev: OrderStatus, next: OrderStatus) => Promise<void>;
   onAssignCourier: (orderId: string, courierId: string | null) => Promise<void>;
   onAssignKitchen: (orderId: string, kitchenId: string) => Promise<void>;
-  onDelete: (orderId: string) => Promise<void>;
+  onDelete: (orderId: string, reason?: string) => Promise<void>;
   onPaymentMethodChange?: (orderId: string, previousMethod: string, method: string) => Promise<void>;
   onMarkPaid?: (orderId: string) => Promise<void>;
   onAdminPaymentChange?: (orderId: string, previousMethod: string, change: PaymentChange) => Promise<void>;

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { OrderPayload } from "@/types/OrderPayload";
 import { getApiUrl } from "@/utils/apiUrl";
+import { getAttribution } from "@/utils/measurement";
 
 interface OrderResult {
   body: {
@@ -55,6 +56,8 @@ export const useOrderSubmit = (
 
       let url = `${API_URL}api/v2/orders/public`
       const body = orderPayload
+      const attribution = getAttribution()
+      if (body && attribution) body.attribution = attribution
       if (token) {
         options.headers = {
           ...options.headers,

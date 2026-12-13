@@ -76,6 +76,7 @@ export function useNuevaOrden() {
   // Form
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [comment, setComment] = useState('');
+  const [contact, setContact] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState(false);
@@ -382,6 +383,7 @@ export function useNuevaOrden() {
           orderItems: builtItems,
           delivery: { price: delivery.price, distance: delivery.distance },
           ...(selectedKitchenId ? { assignedKitchenId: selectedKitchenId } : {}),
+          ...(contact ? { attribution: { contacto: contact } } : {}),
         },
         token
       );
@@ -392,7 +394,7 @@ export function useNuevaOrden() {
     } finally {
       setIsSubmitting(false);
     }
-  }, [client, selectedLocationId, delivery, orderItems, comment, paymentMethod, selectedKitchenId, getToken]);
+  }, [client, selectedLocationId, delivery, orderItems, comment, contact, paymentMethod, selectedKitchenId, getToken]);
 
   const clearSubmitError = useCallback(() => setSubmitError(null), []);
 
@@ -411,6 +413,7 @@ export function useNuevaOrden() {
     setOrderItems([]);
     setPaymentMethod('cash');
     setComment('');
+    setContact('');
     setSelectedKitchenId(null);
     setSubmitSuccess(false);
     setSubmitError(null);
@@ -451,6 +454,7 @@ export function useNuevaOrden() {
     // Form
     paymentMethod, setPaymentMethod,
     comment, setComment,
+    contact, setContact,
     isSubmitting, submitError, submitSuccess,
     handleSubmit, resetForm, clearSubmitError,
     // Totals

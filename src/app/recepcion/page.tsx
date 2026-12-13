@@ -169,11 +169,11 @@ export default function RecepcionPage() {
       : { onRequestPaymentChange: handleRequestPaymentChange }),
   };
 
-  const handleDeleteOrder = async (orderId: string) => {
+  const handleDeleteOrder = async (orderId: string, reason?: string) => {
     if (!user) return;
     try {
       const token = await user.getIdToken();
-      await WorkerOrderService.deleteOrder(token, orderId);
+      await WorkerOrderService.deleteOrder(token, orderId, reason);
       notify.success('Orden cancelada', 'La orden fue eliminada correctamente.');
     } catch (e) {
       notify.error('Error al cancelar orden', e instanceof Error ? e.message : undefined);

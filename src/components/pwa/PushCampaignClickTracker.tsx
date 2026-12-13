@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { NotificationService } from "@/services/notificationService";
 import { CAMPAIGN_CLICK_PARAM } from "@/types/notifications";
+import { captureAttribution } from "@/utils/measurement";
 
 /**
  * Cuenta el clic de una promoción push. El service worker abre la página con ?nc=<campaña>
@@ -10,6 +11,7 @@ import { CAMPAIGN_CLICK_PARAM } from "@/types/notifications";
  */
 export function PushCampaignClickTracker() {
     useEffect(() => {
+        captureAttribution(); // antes de quitar ?nc=
         const url = new URL(window.location.href);
         const campaignId = url.searchParams.get(CAMPAIGN_CLICK_PARAM);
         if (!campaignId) return;

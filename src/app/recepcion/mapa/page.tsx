@@ -171,10 +171,10 @@ export default function RecepcionMapaPage() {
       : { onRequestPaymentChange: handleRequestPaymentChange }),
   };
 
-  const handleDeleteOrder = async (orderId: string) => {
+  const handleDeleteOrder = async (orderId: string, reason?: string) => {
     if (!user) return;
     const token = await user.getIdToken();
-    await WorkerOrderService.deleteOrder(token, orderId);
+    await WorkerOrderService.deleteOrder(token, orderId, reason);
   };
 
   return (

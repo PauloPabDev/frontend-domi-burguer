@@ -172,11 +172,11 @@ export default function AdminOrdenesPage() {
     }
   };
 
-  const handleDeleteOrder = async (orderId: string) => {
+  const handleDeleteOrder = async (orderId: string, reason?: string) => {
     if (!user) return;
     try {
       const token = await user.getIdToken();
-      await WorkerOrderService.deleteOrder(token, orderId);
+      await WorkerOrderService.deleteOrder(token, orderId, reason);
       notify.success('Orden cancelada', 'La orden fue eliminada correctamente.');
       refresh();
     } catch (e) {
