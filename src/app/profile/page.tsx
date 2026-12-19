@@ -10,6 +10,7 @@ import { AddressesSection } from "./AddressesSection";
 import { PhoneSection } from "./PhoneSection";
 import { NotificationsSection } from "./NotificationsSection";
 import { AnnouncementsSection } from "./AnnouncementsSection";
+import { CookiesSection } from "./CookiesSection";
 import { CodesSection } from "./CodesSection";
 import { OrdersSection } from "./OrdersSection";
 import { WorkSection } from "./WorkSection";
@@ -42,6 +43,7 @@ export default function ProfilePage() {
                     <PhoneSection />
                     <AnnouncementsSection />
                     <NotificationsSection />
+                    <CookiesSection />
                 </div>
             </div>
         </CheckoutFormProvider>

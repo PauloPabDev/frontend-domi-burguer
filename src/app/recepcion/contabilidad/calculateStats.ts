@@ -12,6 +12,8 @@ export interface CourierStat {
   photoURL?: string;
   orderCount: number;
   totalDelivery: number;
+  /** Metros de ruta cocina→cliente de los pedidos facturados (solo ida, tal como los cotizó la API). */
+  totalDistance: number;
   cashCollected: number;
   cashOrderCount: number;
   netToHandOver: number;
@@ -72,6 +74,7 @@ export const calculateStats = (orders: WorkerOrder[]): ContabilidadStats => {
         photoURL: order.courier?.photoURL,
         orderCount: 0,
         totalDelivery: 0,
+        totalDistance: 0,
         cashCollected: 0,
         cashOrderCount: 0,
         netToHandOver: 0,
@@ -131,6 +134,7 @@ export const calculateStats = (orders: WorkerOrder[]): ContabilidadStats => {
       const stat = ensureCourierStat(order)!;
       stat.orderCount++;
       stat.totalDelivery += order.delivery.price ?? 0;
+      stat.totalDistance += order.delivery.distance ?? 0;
       if ((order.paymentMethod ?? '') === 'cash') {
         stat.cashCollected += order.totalPrice ?? 0;
         stat.cashOrderCount++;
