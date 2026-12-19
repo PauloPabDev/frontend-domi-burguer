@@ -10,6 +10,9 @@ interface CourierDeliverySectionProps {
   totalDeliveryCost: number;
 }
 
+const formatKm = (meters: number) =>
+  `${(meters / 1000).toLocaleString('es-CO', { maximumFractionDigits: 1 })} km`;
+
 export function CourierDeliverySection({
   courierEntries,
   deliveryCount,
@@ -17,17 +20,20 @@ export function CourierDeliverySection({
 }: CourierDeliverySectionProps) {
   if (courierEntries.length === 0) return null;
 
+  const totalDistance = courierEntries.reduce((sum, [, data]) => sum + data.totalDistance, 0);
+
   return (
     <AccordionSection
       icon={Bike}
       title="Domicilios por domiciliario"
-      badge={`${deliveryCount} domicilios · ${formatCOP(totalDeliveryCost)}`}
+      badge={`${deliveryCount} domicilios · ${formatCOP(totalDeliveryCost)} · ${formatKm(totalDistance)}`}
     >
       <table className="w-full text-sm">
         <thead>
           <tr className="bg-neutral-black-3 text-neutral-black-50 text-xs">
             <th className="px-4 py-2 text-left font-semibold">Domiciliario</th>
             <th className="px-4 py-2 text-center font-semibold">Pedidos</th>
+            <th className="px-4 py-2 text-center font-semibold">Km</th>
             <th className="px-4 py-2 text-right font-semibold">Cobrado</th>
           </tr>
         </thead>
@@ -38,6 +44,7 @@ export function CourierDeliverySection({
                 <CourierCell name={data.name} photoURL={data.photoURL} />
               </td>
               <td className="px-4 py-2.5 text-center text-neutral-black-50">{data.orderCount}</td>
+              <td className="px-4 py-2.5 text-center text-neutral-black-50">{formatKm(data.totalDistance)}</td>
               <td className="px-4 py-2.5 text-right font-semibold">{formatCOP(data.totalDelivery)}</td>
             </tr>
           ))}
