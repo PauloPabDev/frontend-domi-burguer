@@ -8,13 +8,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import {
   PhoneAuthProvider,
   linkWithCredential,
-  unlink,
+  updatePhoneNumber,
 } from "firebase/auth";
 import { getOrCreateRecaptchaVerifier, clearRecaptchaVerifier } from "@/lib/recaptcha";
 import { auth } from "@/lib/firebase";
 import { Modal } from "@/components/ui/modal";
 import { track } from "@/utils/analytics";
-import { ConfirmModal } from "@/components/ui/modal/presets/ConfirmModal";
 import { modalErrorVariants } from "@/components/ui/modal/variants";
 import { cn } from "@/lib/utils";
 import { getAuthErrorMessage } from "@/utils/authErrors";
@@ -40,11 +39,9 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
 
   const [sending, setSending] = useState(false);
   const [verifying, setVerifying] = useState(false);
-  const [unlinking, setUnlinking] = useState(false);
 
   const [errorMsg, setErrorMsg] = useState<{ message: string; hint?: string } | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [showUnlinkConfirm, setShowUnlinkConfirm] = useState(false);
 
   const [verificationId, setVerificationId] = useState<string | null>(null);
 
@@ -254,16 +251,10 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
       setSuccessMsg(null);
       setVerifying(true);
 
-      if (mode === "change" && user.phoneNumber) {
-        try {
-          await unlink(user, "phone");
-        } catch {
-          console.warn("No se pudo desvincular el teléfono anterior");
-        }
-      }
-
       const credential = PhoneAuthProvider.credential(verificationId, code);
-      await linkWithCredential(user, credential);
+      // el número anterior solo se reemplaza si el código es válido: si falla, sigue vinculado
+      if (user.phoneNumber) await updatePhoneNumber(user, credential);
+      else await linkWithCredential(user, credential);
 
       await user.reload();
 
@@ -294,26 +285,6 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
     setVerificationId(null);
     setErrorMsg(null);
     setSuccessMsg(null);
-  };
-
-  const handleUnlinkPhone = async () => {
-    if (!user || !user.phoneNumber) return;
-
-    try {
-      setUnlinking(true);
-      setErrorMsg(null);
-
-      await unlink(user, "phone");
-      await user.reload();
-
-      setShowUnlinkConfirm(false);
-      setSuccessMsg("Teléfono desvinculado. Ahora puedes agregar uno nuevo.");
-    } catch (e: unknown) {
-      const { message, hint } = getAuthErrorMessage(e);
-      setErrorMsg({ message, hint });
-    } finally {
-      setUnlinking(false);
-    }
   };
 
   const title =
@@ -352,19 +323,6 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
           </div>
         )}
 
-        {/* Modal de confirmación para desvincular */}
-        <ConfirmModal
-          open={showUnlinkConfirm}
-          onOpenChange={setShowUnlinkConfirm}
-          title="Desvincular teléfono"
-          message={`¿Estás seguro de que deseas desvincular el número ${user?.phoneNumber}? Tendrás que verificar un nuevo número.`}
-          onConfirm={handleUnlinkPhone}
-          confirmText="DESVINCULAR"
-          cancelText="CANCELAR"
-          destructive
-          loading={unlinking}
-        />
-
         {/* Teléfono actual (solo en modo cambio) */}
         {mode === "change" && user?.phoneNumber && (
           <div className="p-4 border border-gray-200 rounded-xl">
@@ -374,13 +332,6 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
                 <p className="font-semibold text-neutral-800 mt-1">{user.phoneNumber}</p>
               </div>
             </div>
-            <button
-              onClick={() => setShowUnlinkConfirm(true)}
-              disabled={unlinking}
-              className="mt-3 w-full py-2 text-sm font-medium text-red-500 border border-red-200 rounded-lg hover:bg-red-50 transition-colors disabled:opacity-50"
-            >
-              {unlinking ? "Desvinculando..." : "Desvincular teléfono"}
-            </button>
           </div>
         )}
 
