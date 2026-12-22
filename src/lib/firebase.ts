@@ -3,17 +3,41 @@ import { getAuth, connectAuthEmulator } from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 
 /**
- * Configuración de Firebase
- * En producción, estas variables deben estar en .env.local
+ * Configuración de Firebase.
+ *
+ * Todo viene de variables de entorno (.env.local en desarrollo, Settings →
+ * Environment Variables en Vercel). No hay valores de respaldo a propósito: si falta
+ * una, el sitio debe fallar de forma clara y no usar en silencio una clave vieja.
+ * Next solo sustituye `process.env.NEXT_PUBLIC_X` escrito literal, por eso no se
+ * leen con un bucle ni con corchetes.
  */
+const required = {
+  NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  NEXT_PUBLIC_FIREBASE_PROJECT_ID: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+};
+
+const missing = Object.entries(required)
+  .filter(([, value]) => !value)
+  .map(([name]) => name);
+
+if (missing.length > 0) {
+  throw new Error(
+    `Firebase: faltan variables de entorno (${missing.join(', ')}). ` +
+      'Defínelas en .env.local o en Vercel (Settings → Environment Variables) y vuelve a compilar.'
+  );
+}
+
 const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "AIzaSyD8F6oYTMnQWwyMLwcl87-rg_DUJYD3CUg",
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "domiburguer.firebaseapp.com",
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "domiburguer",
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "domiburguer.firebasestorage.app",
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "722900966985",
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "1:722900966985:web:d16ef02fe7b8678745e998",
-  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || "G-RJVW3FJFX3"
+  apiKey: required.NEXT_PUBLIC_FIREBASE_API_KEY,
+  authDomain: required.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: required.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  appId: required.NEXT_PUBLIC_FIREBASE_APP_ID,
+  // Opcionales: Auth y Firestore no los necesitan (no se usa Analytics ni Storage)
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
 
 /**

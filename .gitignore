@@ -56,3 +56,7 @@ public/swe-worker-*.js.map
 
 # archivos de diseño de Figma
 /figma
+
+# Registro de depuración de la CLI de Firebase (trae el correo de la sesión y rutas locales)
+firebase-debug.log
+firebase-debug.*.log
