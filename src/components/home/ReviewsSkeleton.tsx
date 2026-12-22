@@ -5,10 +5,7 @@ export function ReviewsSkeleton() {
   return (
     <section role="status" aria-label="Cargando opiniones" className="w-full py-8 sm:py-14 lg:py-20">
       <div className="max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-6 lg:gap-8">
-        <div className="flex flex-col items-start gap-3">
-          <Skeleton className="h-7 w-28 rounded-full" />
-          <Skeleton className="h-[126px] w-full max-w-[640px] lg:h-[58px]" />
-        </div>
+        <Skeleton className="h-[126px] w-full max-w-[640px] lg:h-[58px]" />
 
         <div className="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-4 lg:gap-6">
           <Skeleton className="h-[220px] rounded-[28px] lg:h-full lg:min-h-[400px] lg:rounded-[32px]" />
