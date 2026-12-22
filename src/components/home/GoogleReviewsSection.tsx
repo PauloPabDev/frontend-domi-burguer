@@ -36,15 +36,12 @@ export default async function GoogleReviewsSection() {
   return (
     <section aria-labelledby="reviews-title" className="w-full py-8 sm:py-14 lg:py-20">
       <div className="max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-6 lg:gap-8">
-        <div className="flex flex-col items-start gap-3">
-          <span className="rounded-full bg-neutral-black-80 px-4 py-1 text-sm font-bold text-white">OPINIONES</span>
-          <h2
-            id="reviews-title"
-            className="font-extrabold! text-primary-red! m-0! text-[40px]! leading-[42px]! lg:text-[56px]! lg:leading-[58px]!"
-          >
-            LA GENTE HABLA DE NOSOTROS
-          </h2>
-        </div>
+        <h2
+          id="reviews-title"
+          className="font-extrabold! text-primary-red! m-0! text-[40px]! leading-[42px]! lg:text-[56px]! lg:leading-[58px]!"
+        >
+          LA GENTE HABLA DE NOSOTROS
+        </h2>
 
         <div className="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-4 lg:gap-6">
           <div className="flex flex-col items-start gap-5 rounded-[28px] p-6 lg:justify-between lg:rounded-[32px] lg:p-8 bg-[linear-gradient(45deg,rgba(255,194,5,1)_0%,rgba(255,194,5,0.4)_100%)]">

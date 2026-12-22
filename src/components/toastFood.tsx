@@ -13,7 +13,7 @@ export const showFoodToast = ({ name, image1 }: { name: string; image1: string }
         "border-none rounded-lg",
         "shadow-md bg-[#FEFBF8]",
         "animate-in slide-in-from-top-5 duration-300",
-        " w-[343px] min-w-[343px] max-w-[343px] md:w-[440px] md:min-w-[440px] md:max-w-[440px] h-[112px] max-h-[120px] gap-x-0 mx-0 sm:mx-0",
+        "w-full max-w-[440px] sm:w-[440px] h-[112px] max-h-[120px] gap-x-0 mx-auto sm:mx-0",
         "transition-all duration-200 ",
         "group hover:z-50",
       ]),
@@ -27,7 +27,7 @@ export const showFoodToast = ({ name, image1 }: { name: string; image1: string }
     description: "",
     timeout: 5000,
     endContent: (
-      <div className="flex items-center p-2  w-[343px] min-w-[343px] max-w-[343px] md:w-[440px] md:min-w-[440px] md:max-w-[440px] max-h-[122px] min-h-[112px] bg-[#FEFBF8] overflow-visible rounded-lg">
+      <div className="flex items-center p-2 w-full min-w-0 max-h-[122px] min-h-[112px] bg-[#FEFBF8] overflow-visible rounded-lg">
         <ProductImage src={image1} alt={name} />
         <div className="flex flex-col flex-grow ml-4 mt-2 overflow-visible">
           <h4 className="font-bold text-[14px] md:text-[16px] text-[#333333]">

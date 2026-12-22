@@ -23,9 +23,9 @@ export const showAnnouncementToast = (
       base: cn([
         "rounded-lg border-0 border-l-4 shadow-md bg-[#FEFBF8]",
         style.accent,
-        "w-[343px] min-w-[343px] max-w-[343px] md:w-[440px] md:min-w-[440px] md:max-w-[440px]",
+        "mx-auto w-full max-w-[440px] sm:w-[440px]",
       ]),
-      title: "font-bold text-[14px] md:text-[16px] text-[#333333]",
+      title: "font-bold text-[14px] md:text-[16px] text-[#333333] whitespace-normal",
     },
     variant: "flat",
     hideIcon: true,
