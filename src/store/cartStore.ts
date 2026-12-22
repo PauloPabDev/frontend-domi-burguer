@@ -3,6 +3,8 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import { Address } from "@/types/address";
 import { Complement, CustomizationType } from "@/types/products";
 import { calculateTotalPrice } from "@/lib/utils";
+import { repriceCart, PriceChange, PriceList } from "@/lib/cartPrices";
+import generated from "@/data/prices.generated.json";
 
 export interface CartItem {
   id: string;
@@ -30,6 +32,8 @@ interface CartStore {
   setAddress: (address: Address) => void;
   removeAddress: () => void; // NUEVA
   clearCart: () => void;
+  /** Recalcula el carrito con los precios vigentes y devuelve qué líneas cambiaron de precio */
+  syncPrices: (prices: PriceList) => PriceChange[];
 
   getTotal: () => number;
   getSubtotal: () => number;
@@ -123,6 +127,12 @@ export const useCartStore = create<CartStore>()(
       removeAddress: () => set({ address: null }),
       clearCart: () => set({ items: [] }),
 
+      syncPrices: (prices) => {
+        const { items, changes } = repriceCart(get().items, prices);
+        if (items.some((item, index) => item !== get().items[index])) set({ items });
+        return changes;
+      },
+
       getDeliveryFee: () => {
         const address = get().address;
         return address?.deliveryPrice || 0;
@@ -151,6 +161,11 @@ export const useCartStore = create<CartStore>()(
     {
       name: "cart-storage-v1",
       storage: createJSONStorage(() => localStorage),
+      // Un carrito guardado de otra visita se pone al día con los precios de esta versión del sitio;
+      // antes de enviar se vuelve a revisar contra la API (useFormcart)
+      onRehydrateStorage: () => (state) => {
+        state?.syncPrices(generated.prices as PriceList);
+      },
     }
   )
 );

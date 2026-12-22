@@ -13,6 +13,7 @@ import { OrderPayload } from "@/types/OrderPayload";
 import { Address } from "@/types/address";
 import { useRouter } from "next/navigation";
 import { track } from "@/utils/analytics";
+import { fetchLivePrices } from "@/lib/livePrices";
 
 
 function useFormCart() {
@@ -207,12 +208,23 @@ function useFormCart() {
       is_authenticated: !!user,
     });
 
-    const orderPayload = buildOrderPayload({ formData, address, items });
-
-    const token = await user?.getIdToken();
-
     setIsSubmitting(true);
     try {
+      // La API cobra el precio vigente: si cambió desde que se armó el carrito, se actualiza el total
+      // y se pide confirmar de nuevo, para que nunca se cobre distinto de lo que el cliente vio
+      const livePrices = await fetchLivePrices();
+      if (livePrices) {
+        const changes = useCartStore.getState().syncPrices(livePrices);
+        if (changes.length > 0) {
+          const names = [...new Set(changes.map((change) => change.name))].join(", ");
+          setError(`Actualizamos el precio de ${names}. Revisa el nuevo total y vuelve a confirmar tu pedido.`);
+          track("cart_prices_updated", { lines: changes.length });
+          return;
+        }
+      }
+
+      const orderPayload = buildOrderPayload({ formData, address, items: useCartStore.getState().items });
+      const token = await user?.getIdToken();
       await submitOrder({ orderPayload, token });
     } finally {
       setIsSubmitting(false);
