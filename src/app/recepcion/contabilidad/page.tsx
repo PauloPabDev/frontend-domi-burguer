@@ -8,6 +8,7 @@ import { useKitchenSelector } from '@/hooks/kitchen/useKitchenSelector';
 import { useEnrichedOrders } from '@/hooks/useEnrichedOrders';
 import { isKitchenActive } from '@/utils/kitchenActive';
 import { calculateStats } from './calculateStats';
+import { groupByKitchenDay } from './sortByKitchenDay';
 import { getStartOfDay, getEndOfDay, normalize } from './utils';
 import { FilterPanel } from './components/FilterPanel';
 import { StatsSection } from './components/StatsSection';
@@ -15,6 +16,9 @@ import { OrderRow } from './components/OrderRow';
 import { ContabilidadSkeleton } from './components/ContabilidadSkeleton';
 import { OrderStatusPie } from '@/components/ui/OrderStatusPie';
 import { RecepcionOrderDetailModal } from '@/components/recepcion/RecepcionOrderDetailModal';
+
+const formatKitchenDay = (iso: string) =>
+  new Date(iso).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'short' });
 
 export default function ContabilidadPage() {
   const { orders: rawOrders, loading, error, fetchOrders } = useContabilidad();
@@ -99,6 +103,9 @@ export default function ContabilidadPage() {
       return true;
     });
   }, [allOrders, selectedCourier, search]);
+
+  // Igual que en cocina: por día de cocina y, dentro de cada día, del #1 al último.
+  const ordersByKitchenDay = useMemo(() => groupByKitchenDay(filteredOrders), [filteredOrders]);
 
   const stats = useMemo(() => calculateStats(filteredOrders), [filteredOrders]);
   const hasActiveFilters = !!(search || selectedCourier);
@@ -210,9 +217,18 @@ export default function ContabilidadPage() {
                 )}
               </div>
             ) : (
-              <div className="space-y-2">
-                {filteredOrders.map((order) => (
-                  <OrderRow key={order.id} order={order} onOpen={(o) => setSelectedOrderId(o.id)} />
+              <div className="space-y-4">
+                {ordersByKitchenDay.map((day, i) => (
+                  <div key={`${day.startedAt}-${i}`} className="space-y-2">
+                    {ordersByKitchenDay.length > 1 && (
+                      <p className="px-1 text-xs font-semibold text-neutral-black-50 first-letter:uppercase">
+                        {formatKitchenDay(day.startedAt)} · {day.orders.length} pedido{day.orders.length !== 1 ? 's' : ''}
+                      </p>
+                    )}
+                    {day.orders.map((order) => (
+                      <OrderRow key={order.id} order={order} onOpen={(o) => setSelectedOrderId(o.id)} />
+                    ))}
+                  </div>
                 ))}
               </div>
             )}
