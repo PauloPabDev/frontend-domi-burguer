@@ -22,6 +22,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useRouter } from "next/navigation";
 import { track } from "@/utils/analytics";
 import { Modal } from "@/components/ui/modal";
+import { useReorderStore } from "@/store/reorderStore";
 
 export const CartSummary = ({ }) => {
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
@@ -49,6 +50,7 @@ export const CartSummary = ({ }) => {
   const { handleEditComplements } = useComplementsModal();
   const { isSubmitting, error } = useCartSubmit();
   const { setError } = useCheckoutFormStore();
+  const isReorder = useReorderStore((state) => state.source !== null);
 
   const {
     couponCode,
@@ -226,7 +228,7 @@ export const CartSummary = ({ }) => {
                     }
                   }}
                 >
-                  COMPRAR
+                  {isReorder ? "PEDIR DE NUEVO" : "COMPRAR"}
                 </Button>
               </div>
             </div>
