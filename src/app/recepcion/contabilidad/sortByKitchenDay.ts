@@ -11,21 +11,46 @@
 /** Pausa a partir de la cual una numeración más baja se toma como un día de cocina nuevo. */
 const NEW_DAY_GAP_MS = 3 * 60 * 60 * 1000;
 
+/**
+ * La API manda las fechas como Timestamp de Firestore ({ _seconds, _nanoseconds });
+ * también se acepta texto ISO, milisegundos o Date.
+ */
+export type OrderDate =
+  | string
+  | number
+  | Date
+  | { _seconds: number; _nanoseconds?: number }
+  | { seconds: number; nanoseconds?: number }
+  | null
+  | undefined;
+
 export type KitchenDayOrder = {
-  createdAt: string;
+  createdAt: OrderDate;
   dailyOrderNumber?: number | null;
 };
 
 export type KitchenDayGroup<T> = {
-  /** Fecha del primer pedido del día de cocina. */
-  startedAt: string;
+  /** Fecha (ISO) del primer pedido del día de cocina, o null si ningún pedido trae fecha válida. */
+  startedAt: string | null;
   orders: T[];
 };
 
-const time = (o: KitchenDayOrder) => {
-  const t = new Date(o.createdAt).getTime();
-  return Number.isNaN(t) ? 0 : t;
-};
+/** Milisegundos de una fecha de la API, o null si no se puede leer. */
+export function orderDateToMillis(value: OrderDate): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  let ms: number;
+  if (value instanceof Date) ms = value.getTime();
+  else if (typeof value === 'number') ms = value;
+  else if (typeof value === 'string') ms = new Date(value).getTime();
+  else if (typeof value === 'object' && '_seconds' in value && typeof value._seconds === 'number')
+    ms = value._seconds * 1000 + Math.floor((value._nanoseconds ?? 0) / 1e6);
+  else if (typeof value === 'object' && 'seconds' in value && typeof value.seconds === 'number')
+    ms = value.seconds * 1000 + Math.floor((value.nanoseconds ?? 0) / 1e6);
+  else return null;
+  return Number.isFinite(ms) ? ms : null;
+}
+
+const time = (o: KitchenDayOrder) => orderDateToMillis(o.createdAt) ?? 0;
 
 const num = (o: KitchenDayOrder) =>
   typeof o.dailyOrderNumber === 'number' && o.dailyOrderNumber > 0 ? o.dailyOrderNumber : null;
@@ -66,7 +91,9 @@ export function groupByKitchenDay<T extends KitchenDayOrder>(orders: T[]): Kitch
       }
       return time(a) - time(b);
     });
-    return { startedAt: sorted.reduce((min, o) => (time(o) < time(min) ? o : min), sorted[0]).createdAt, orders: sorted };
+    const times = sorted.map((o) => orderDateToMillis(o.createdAt)).filter((t): t is number => t !== null);
+    const startedAt = times.length ? new Date(Math.min(...times)).toISOString() : null;
+    return { startedAt, orders: sorted };
   });
 }
 
