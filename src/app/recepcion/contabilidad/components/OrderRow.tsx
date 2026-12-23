@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from 'react';
 import Image from 'next/image';
-import { Bike, MapPin, AlertCircle, CreditCard, ChevronRight } from 'lucide-react';
+import { Bike, MapPin, AlertCircle, CreditCard, ChevronDown, ChevronRight } from 'lucide-react';
 import { WorkerOrder, STATUS_CONFIG } from '@/types/worker';
 import { formatTime } from '@/lib/dates';
 import { OrderItem } from '@/types/orders';
@@ -119,63 +120,107 @@ function AddressCell({ order }: { order: WorkerOrder }) {
   );
 }
 
+// ─── StatusBadge ──────────────────────────────────────────────────────────────
+
+function StatusBadge({ status }: { status: WorkerOrder['status'] }) {
+  const cfg = STATUS_CONFIG[status];
+  if (!cfg) return null;
+  return (
+    <span className={cn('flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold shrink-0', cfg.bg, cfg.color)}>
+      <span className={cn('w-2 h-2 rounded-full shrink-0', cfg.dotColor)} aria-hidden="true" />
+      {cfg.label}
+    </span>
+  );
+}
+
 // ─── OrderRow ─────────────────────────────────────────────────────────────────
 
+/**
+ * Fila compacta: número, cliente, estado, pago y hora. Al tocarla se despliega en su lugar
+ * con domiciliario, productos y dirección, y desde ahí se abre el detalle completo.
+ */
 export function OrderRow({ order, onOpen }: { order: WorkerOrder; onOpen: (order: WorkerOrder) => void }) {
+  const [expanded, setExpanded] = useState(false);
   const paid = order.payment?.status === 'approved';
   const statusColor = STATUS_CONFIG[order.status]?.hex ?? '#e5e5e5';
+  const detailsId = `pedido-${order.id}-detalle`;
+  const toggle = () => setExpanded((v) => !v);
 
   return (
     <div
-      className="flex items-center gap-3 px-4 py-3 bg-white border border-neutral-black-10 rounded-2xl shadow-sm hover:shadow-md transition-shadow border-l-4"
+      className={cn(
+        'bg-white border border-neutral-black-10 rounded-2xl shadow-sm transition-shadow border-l-4',
+        expanded ? 'shadow-md' : 'hover:shadow-md',
+      )}
       style={{ borderLeftColor: statusColor }}
     >
+      {/* Fila compacta: un clic en cualquier parte la despliega (los chips tienen su propio menú) */}
+      <div
+        onClick={toggle}
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 cursor-pointer"
+      >
+        <OrderNumberChip orderNumber={order.dailyOrderNumber} order={order} />
 
-      {/* Número de orden */}
-      <OrderNumberChip orderNumber={order.dailyOrderNumber} order={order} />
+        <OrderClientChip
+          name={order.client?.name ?? order.user?.name}
+          phone={order.client?.phone ?? order.user?.phone}
+          clientId={order.clientId}
+          avatarSrc={order.clientId ? order.client?.photoURL : order.user?.photoURL}
+          isUser={!order.clientId && !!order.userId}
+          origin={order.origin}
+        />
 
-      {/* Cliente */}
-      <OrderClientChip
-        name={order.client?.name ?? order.user?.name}
-        phone={order.client?.phone ?? order.user?.phone}
-        clientId={order.clientId}
-        avatarSrc={order.clientId ? order.client?.photoURL : order.user?.photoURL}
-        isUser={!order.clientId && !!order.userId}
-        origin={order.origin}
-      />
+        <StatusBadge status={order.status} />
 
-      {/* Domiciliario */}
-      <CourierChip courier={order.courier} />
+        <div className="flex items-center gap-3 ml-auto">
+          <PaymentCell
+            paymentMethod={order.paymentMethod}
+            paid={paid}
+            total={order.totalPrice}
+          />
 
-      {/* Productos resumidos */}
-      <div className="flex-1 min-w-0">
-        <ProductSummaryBadges items={order.orderItems} />
+          {/* Hora de creación */}
+          <span className="text-xs font-semibold text-neutral-black-40 shrink-0">
+            {formatTime(order.createdAt)}
+          </span>
+
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); toggle(); }}
+            aria-expanded={expanded}
+            aria-controls={detailsId}
+            aria-label={`${expanded ? 'Ocultar' : 'Mostrar'} detalle del pedido #${order.dailyOrderNumber}`}
+            className="flex items-center justify-center w-8 h-8 rounded-full text-neutral-black-50 hover:bg-neutral-black-5 transition-colors shrink-0"
+          >
+            <ChevronDown size={16} className={cn('transition-transform', expanded && 'rotate-180')} />
+          </button>
+        </div>
       </div>
 
-      {/* Pago */}
-      <PaymentCell
-        paymentMethod={order.paymentMethod}
-        paid={paid}
-        total={order.totalPrice}
-      />
+      {/* Detalle desplegado */}
+      {expanded && (
+        <div
+          id={detailsId}
+          className="flex flex-wrap items-center gap-3 border-t border-neutral-black-10 px-4 py-3"
+        >
+          <CourierChip courier={order.courier} />
 
-      {/* Hora de creación */}
-      <span className="text-xs font-semibold text-neutral-black-40 shrink-0">
-        {formatTime(order.createdAt)}
-      </span>
+          <div className="min-w-0">
+            <ProductSummaryBadges items={order.orderItems} />
+          </div>
 
-      {/* Dirección abreviada */}
-      <AddressCell order={order} />
+          <AddressCell order={order} />
 
-      {/* Ver más */}
-      <button
-        type="button"
-        onClick={() => onOpen(order)}
-        className="flex items-center gap-1 shrink-0 rounded-xl bg-neutral-black-5 hover:bg-neutral-black-10 px-3 py-1.5 text-xs font-semibold text-neutral-black-60 transition-colors"
-      >
-        Ver más
-        <ChevronRight size={13} />
-      </button>
+          <button
+            type="button"
+            onClick={() => onOpen(order)}
+            className="ml-auto flex items-center gap-1 shrink-0 rounded-xl bg-neutral-black-5 hover:bg-neutral-black-10 px-3 py-1.5 text-xs font-semibold text-neutral-black-60 transition-colors"
+          >
+            Ver pedido completo
+            <ChevronRight size={13} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

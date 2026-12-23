@@ -104,8 +104,14 @@ export default function ContabilidadPage() {
     });
   }, [allOrders, selectedCourier, search]);
 
-  // Igual que en cocina: por día de cocina y, dentro de cada día, del #1 al último.
-  const ordersByKitchenDay = useMemo(() => groupByKitchenDay(filteredOrders), [filteredOrders]);
+  // Numeración de la cocina, mostrada de abajo hacia arriba: el día más reciente y el último
+  // pedido quedan arriba, y el #1 de cada día abajo.
+  const ordersByKitchenDay = useMemo(
+    () => groupByKitchenDay(filteredOrders)
+      .map((day) => ({ ...day, orders: [...day.orders].reverse() }))
+      .reverse(),
+    [filteredOrders],
+  );
 
   const stats = useMemo(() => calculateStats(filteredOrders), [filteredOrders]);
   const hasActiveFilters = !!(search || selectedCourier);
