@@ -103,6 +103,9 @@ export function OrderHistoryCard({ order }: { order: Order }) {
                 confirmText="REEMPLAZAR CARRITO"
                 cancelText="CANCELAR"
                 loading={isPreparing}
+                // Sin entrada en el historial: al cerrarse, el modal hace history.back() para
+                // limpiarla, y eso devolvía al cliente de /cart a Mis pedidos justo después de navegar.
+                handleBackButton={false}
                 onConfirm={async () => {
                     await reorder(order);
                 }}
