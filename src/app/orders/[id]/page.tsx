@@ -65,7 +65,7 @@ export default function OrderDetailPage({ params }: OrderDetailPageProps) {
                         onBack={() => router.back()}
                     />
 
-                    <OrderStatusBanner status={order.status} />
+                    <OrderStatusBanner order={order} />
 
                     {!FINISHED_STATUSES.includes(order.status) && <EnableNotificationsPrompt />}
 

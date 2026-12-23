@@ -5,6 +5,8 @@ import { useOrders } from "@/hooks/useOrders";
 import { useAuth } from "@/contexts/AuthContext";
 import { Package } from "lucide-react";
 import { OrderHistoryCard } from "@/components/orders/OrderHistoryCard";
+import { LiveOrderCard } from "@/components/orders/LiveOrderCard";
+import { splitOrders } from "@/lib/liveOrderStatus";
 import { OrdersSkeleton } from "./OrdersSkeleton";
 import { useRouter } from "next/navigation";
 
@@ -64,12 +66,23 @@ export default function OrdersPage() {
         );
     }
 
+    const { current, past } = splitOrders(orders);
+
     return (
         <div className="min-h-screen mt-8 lg:mt-[130px] mb-[100px] px-4">
             <div className="max-w-[560px] mx-auto flex flex-col gap-3 py-8">
                 <h1 className="mb-2">MIS PEDIDOS</h1>
 
-                {orders.map((order) => (
+                {/* El pedido de hoy va arriba, grande y en vivo; los anteriores, pequeños debajo */}
+                {current.map((order) => (
+                    <LiveOrderCard key={order.id} order={order} />
+                ))}
+
+                {current.length > 0 && past.length > 0 && (
+                    <p className="mt-4 text-xs font-extrabold tracking-wide text-[#6B6B6B]">PEDIDOS ANTERIORES</p>
+                )}
+
+                {past.map((order) => (
                     <OrderHistoryCard key={order.id} order={order} />
                 ))}
             </div>
