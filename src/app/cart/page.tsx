@@ -11,6 +11,7 @@ import { LoadingOverlay } from "@/components/cart/loadingOverlay";
 import { CheckoutForm } from "@/components/cart/CheckoutForm";
 import { CartSummary } from "@/components/cart/CartSummary";
 import { CartModals } from "@/components/cart/CartModals";
+import { ReorderBanner, useReorderBannerVisible } from "@/components/cart/ReorderBanner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCheckoutFormStore } from "@/store/checkoutFormStore";
 
@@ -28,6 +29,7 @@ export default function Cart() {
   const { setFormData } = useCheckoutFormStore();
   const [phoneModalOpen, setPhoneModalOpen] = useState(false);
   const [hasCheckedPhone, setHasCheckedPhone] = useState(false);
+  const showReorderBanner = useReorderBannerVisible();
 
   // Abrir modal si el usuario está autenticado pero no tiene teléfono verificado
   useEffect(() => {
@@ -52,7 +54,10 @@ export default function Cart() {
       <form onSubmit={handleSubmitWithValidation}>
         <LoadingOverlay isLoading={isSubmitting} />
 
-        <div className="flex flex-col xl:flex-row w-full xl:justify-around items-center xl:items-start gap-5 mt-8 lg:mt-[130px] mb-[100px]">
+        {/* Aviso de "Volver a pedir" */}
+        <ReorderBanner />
+
+        <div className={`flex flex-col xl:flex-row w-full xl:justify-around items-center xl:items-start gap-5 ${showReorderBanner ? "mt-5" : "mt-8 lg:mt-[130px]"} mb-[100px]`}>
           {/* Formulario de checkout */}
           <CheckoutForm />
 

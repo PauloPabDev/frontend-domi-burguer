@@ -14,6 +14,7 @@ import { Address } from "@/types/address";
 import { useRouter } from "next/navigation";
 import { track } from "@/utils/analytics";
 import { fetchLivePrices } from "@/lib/livePrices";
+import { useReorderStore } from "@/store/reorderStore";
 
 
 function useFormCart() {
@@ -45,6 +46,7 @@ function useFormCart() {
       clearCart();
       resetForm();
       clearAppliedCode();
+      useReorderStore.getState().clear();
 
       // Redirigir a la página de confirmación
       track('order_success', {

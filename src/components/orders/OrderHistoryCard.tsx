@@ -11,13 +11,19 @@ import { getProductImage } from "@/data/products";
 import { formatDateTime } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { Order } from "@/types/orders";
+import { useReorder } from "@/hooks/useReorder";
+import { useCartStore } from "@/store/cartStore";
+import { ConfirmModal } from "@/components/ui/modal";
 
 
 const MAX_VISIBLE = 4;
 
 // Tarjeta de pedido histórico: qué pidió (fotos), cuánto fue (total) y volver a pedir.
 export function OrderHistoryCard({ order }: { order: Order }) {
-    const [showSoon, setShowSoon] = useState(false);
+    const [confirmReplace, setConfirmReplace] = useState(false);
+    const { reorder, preparingId } = useReorder();
+    const cartCount = useCartStore((state) => state.getItemCount());
+    const isPreparing = preparingId === order.id;
     const status = getStatusPresentation(order.status);
     const visible = order.orderItems.slice(0, MAX_VISIBLE);
     const remaining = order.orderItems.length - MAX_VISIBLE;
@@ -71,19 +77,36 @@ export function OrderHistoryCard({ order }: { order: Order }) {
 
             <div className="flex items-center justify-between gap-3 border-t border-neutral-black-10 pt-3">
                 <span className="body-font text-neutral-black-50 text-sm">
-                    {showSoon ? "Próximamente" : `${units} ${units === 1 ? "producto" : "productos"}`}
+                    {`${units} ${units === 1 ? "producto" : "productos"}`}
                 </span>
                 <Button
                     variant="primary"
                     size="sm"
+                    loading={isPreparing}
+                    loadingText="Preparando…"
                     onClick={() => {
-                        setShowSoon(true);
-                        setTimeout(() => setShowSoon(false), 2500);
+                        // Si el carrito ya tiene algo, se pregunta antes de reemplazarlo
+                        if (cartCount > 0) setConfirmReplace(true);
+                        else reorder(order);
                     }}
                 >
                     Volver a pedir
                 </Button>
             </div>
+
+            <ConfirmModal
+                open={confirmReplace}
+                onOpenChange={setConfirmReplace}
+                size="sm"
+                title={`Tu carrito ya tiene ${cartCount} ${cartCount === 1 ? "producto" : "productos"}`}
+                message={`¿Lo cambiamos por tu pedido del ${formatDateTime(order.createdAt)}?`}
+                confirmText="REEMPLAZAR CARRITO"
+                cancelText="CANCELAR"
+                loading={isPreparing}
+                onConfirm={async () => {
+                    await reorder(order);
+                }}
+            />
         </div>
     );
 }

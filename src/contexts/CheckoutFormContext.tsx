@@ -7,6 +7,7 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { useAuth } from "./AuthContext";
 import { AddressService } from "@/services/addressService";
 import { useCartStore } from "@/store/cartStore";
+import { useReorderStore } from "@/store/reorderStore";
 
 // Define aquí los campos que necesitas compartir
 export interface FormValues {
@@ -131,6 +132,18 @@ export const CheckoutFormProvider = ({ children }: { children: React.ReactNode }
 
         // Seleccionar location por defecto solo si no hay una seleccionada
         if (locations.length > 0 && !location) {
+            // "Volver a pedir": primero la dirección del pedido que se repite
+            const { preferredLocationId, clearPreferredLocation, addNotice } = useReorderStore.getState();
+            if (preferredLocationId) {
+                clearPreferredLocation();
+                const fromOrder = locations.find(loc => loc.id === preferredLocationId);
+                if (fromOrder) {
+                    setLocation(fromOrder);
+                    return;
+                }
+                addNotice({ kind: "address_missing" });
+            }
+
             // Buscar la favorita
             const favoriteLocation = locations.find(loc => loc.favorite);
 
