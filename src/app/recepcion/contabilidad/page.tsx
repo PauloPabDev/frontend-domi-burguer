@@ -17,8 +17,8 @@ import { ContabilidadSkeleton } from './components/ContabilidadSkeleton';
 import { OrderStatusPie } from '@/components/ui/OrderStatusPie';
 import { RecepcionOrderDetailModal } from '@/components/recepcion/RecepcionOrderDetailModal';
 
-const formatKitchenDay = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'short' });
+const formatKitchenDay = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'short' }) : 'Sin fecha';
 
 export default function ContabilidadPage() {
   const { orders: rawOrders, loading, error, fetchOrders } = useContabilidad();
@@ -219,7 +219,7 @@ export default function ContabilidadPage() {
             ) : (
               <div className="space-y-4">
                 {ordersByKitchenDay.map((day, i) => (
-                  <div key={`${day.startedAt}-${i}`} className="space-y-2">
+                  <div key={`${day.startedAt ?? 'sin-fecha'}-${i}`} className="space-y-2">
                     {ordersByKitchenDay.length > 1 && (
                       <p className="px-1 text-xs font-semibold text-neutral-black-50 first-letter:uppercase">
                         {formatKitchenDay(day.startedAt)} · {day.orders.length} pedido{day.orders.length !== 1 ? 's' : ''}
