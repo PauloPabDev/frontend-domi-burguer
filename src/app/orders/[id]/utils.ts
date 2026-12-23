@@ -1,4 +1,5 @@
 import { OrderStatus } from "@/types/orders";
+import { getLiveStatus } from "@/lib/liveOrderStatus";
 
 export interface OrderStatusPresentation {
     label: string;
@@ -83,5 +84,10 @@ const UNKNOWN_STATUS_PRESENTATION: OrderStatusPresentation = {
     text: "text-neutral-black-80",
 };
 
-export const getStatusPresentation = (status: string): OrderStatusPresentation =>
-    ORDER_STATUS_PRESENTATION[status as OrderStatus] ?? UNKNOWN_STATUS_PRESENTATION;
+// El nombre y la frase salen de liveOrderStatus, para que la etiqueta del historial diga lo mismo que la
+// tarjeta en vivo y los avisos; de aquí solo se toman los colores
+export const getStatusPresentation = (status: string): OrderStatusPresentation => {
+    const colors = ORDER_STATUS_PRESENTATION[status as OrderStatus] ?? UNKNOWN_STATUS_PRESENTATION;
+    const live = getLiveStatus(status);
+    return { ...colors, label: live.title, message: live.message };
+};
