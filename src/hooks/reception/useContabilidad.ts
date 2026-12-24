@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { WorkerOrder } from '@/types/worker';
 import { WorkerOrderService } from '@/services/workerOrderService';
@@ -10,9 +10,12 @@ export const useContabilidad = () => {
   const [orders, setOrders] = useState<WorkerOrder[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Solo cuenta la última consulta: si se cambian las fechas rápido, una respuesta vieja no pisa a la nueva
+  const lastRequest = useRef(0);
 
   const fetchOrders = useCallback(async (startDate: string, endDate: string, kitchenId?: string) => {
     if (!user) return;
+    const requestId = ++lastRequest.current;
     setLoading(true);
     setError(null);
     try {
@@ -25,11 +28,13 @@ export const useContabilidad = () => {
         }
         return o;
       });
+      if (requestId !== lastRequest.current) return;
       setOrders(normalized);
     } catch (e) {
+      if (requestId !== lastRequest.current) return;
       setError(e instanceof Error ? e.message : 'Error al cargar pedidos');
     } finally {
-      setLoading(false);
+      if (requestId === lastRequest.current) setLoading(false);
     }
   }, [user]);
 
