@@ -139,7 +139,16 @@ function StatusBadge({ status }: { status: WorkerOrder['status'] }) {
  * Fila compacta: número, cliente, estado, pago y hora. Al tocarla se despliega en su lugar
  * con domiciliario, productos y dirección, y desde ahí se abre el detalle completo.
  */
-export function OrderRow({ order, onOpen }: { order: WorkerOrder; onOpen: (order: WorkerOrder) => void }) {
+export function OrderRow({
+  order,
+  onOpen,
+  madrugada = false,
+}: {
+  order: WorkerOrder;
+  onOpen: (order: WorkerOrder) => void;
+  /** Pedido después de medianoche que cuenta en la jornada anterior */
+  madrugada?: boolean;
+}) {
   const [expanded, setExpanded] = useState(false);
   const paid = order.payment?.status === 'approved';
   const statusColor = STATUS_CONFIG[order.status]?.hex ?? '#e5e5e5';
@@ -183,6 +192,11 @@ export function OrderRow({ order, onOpen }: { order: WorkerOrder; onOpen: (order
           <span className="text-xs font-semibold text-neutral-black-40 shrink-0">
             {formatTime(order.createdAt)}
           </span>
+          {madrugada && (
+            <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-bold text-violet-800 shrink-0">
+              madrugada
+            </span>
+          )}
 
           <button
             type="button"
