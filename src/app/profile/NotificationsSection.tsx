@@ -31,7 +31,7 @@ const SECTION_ID = "notificaciones";
 const UNAVAILABLE_MESSAGES = {
     unsupported: "Este navegador no permite notificaciones push.",
     "needs-install":
-        "En iPhone las notificaciones solo funcionan con la app instalada: toca Compartir y luego «Añadir a pantalla de inicio».",
+        "En iPhone las notificaciones solo funcionan con la app instalada: toca Compartir y luego «Agregar a Inicio».",
     unavailable: "Las notificaciones no están disponibles en este momento.",
 } as const;
 

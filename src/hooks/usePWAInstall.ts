@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { canAddToHomeScreen } from "@/lib/iosInstall";
+import { isIOS, isStandalone } from "@/utils/pushSupport";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -11,21 +13,19 @@ export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstallable, setIsInstallable] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
+  // iOS no tiene beforeinstallprompt: la persona la agrega a mano desde el menú Compartir
+  const [needsManualInstall, setNeedsManualInstall] = useState(false);
 
   useEffect(() => {
-    const checkInstalled = () => {
-      if (window.matchMedia("(display-mode: standalone)").matches) {
-        setIsInstalled(true);
-        return true;
-      }
-      if ((navigator as unknown as { standalone?: boolean }).standalone === true) {
-        setIsInstalled(true);
-        return true;
-      }
-      return false;
-    };
+    if (isStandalone()) {
+      setIsInstalled(true);
+      return;
+    }
 
-    if (checkInstalled()) return;
+    if (isIOS()) {
+      setNeedsManualInstall(canAddToHomeScreen(navigator.userAgent));
+      return;
+    }
 
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
@@ -71,6 +71,7 @@ export function usePWAInstall() {
   return {
     isInstallable,
     isInstalled,
+    needsManualInstall,
     installApp,
   };
 }
