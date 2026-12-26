@@ -12,7 +12,7 @@ import { groupByKitchenDay } from './sortByKitchenDay';
 import { getStartOfDay, getEndOfDay, normalize } from './utils';
 import { FilterPanel } from './components/FilterPanel';
 import { StatsSection } from './components/StatsSection';
-import { OrderRow } from './components/OrderRow';
+import { AccountingOrderRow } from './components/AccountingOrderRow';
 import { ContabilidadSkeleton } from './components/ContabilidadSkeleton';
 import { OrderStatusPie } from '@/components/ui/OrderStatusPie';
 import { RecepcionOrderDetailModal } from '@/components/recepcion/RecepcionOrderDetailModal';
@@ -232,7 +232,7 @@ export default function ContabilidadPage() {
                       </p>
                     )}
                     {day.orders.map((order) => (
-                      <OrderRow key={order.id} order={order} onOpen={(o) => setSelectedOrderId(o.id)} />
+                      <AccountingOrderRow key={order.id} order={order} onOpen={(o) => setSelectedOrderId(o.id)} />
                     ))}
                   </div>
                 ))}
