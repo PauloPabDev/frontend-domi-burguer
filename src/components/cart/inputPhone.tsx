@@ -14,7 +14,7 @@ const PhoneVerificationModal = dynamic(
 );
 
 const InputPhone = () => {
-    const { user, reloadUser } = useAuth();
+    const { user } = useAuth();
     const [phoneModalOpen, setPhoneModalOpen] = useState(false);
 
     const {
@@ -22,65 +22,29 @@ const InputPhone = () => {
         handlePhoneChange,
     } = useFormCart();
 
-    const handlePhoneVerified = async (phoneNumber: string) => {
-        await reloadUser();
-        // Actualizar el formData con el número verificado
-        handlePhoneChange(phoneNumber);
-        setPhoneModalOpen(false);
-    };
-
-    // Usuario autenticado con teléfono verificado
-    if (user?.phoneNumber) {
+    // Usuario autenticado: el aviso desaparece al verificar, pero el modal sigue montado
+    // para que se alcance a ver la felicitación.
+    if (user) {
         return (
             <>
-                {/* <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
-                    <CheckCircle className="w-5 h-5 text-green-600" />
-                    <div className="flex-1">
-                        <p className="text-sm text-green-700 font-medium">Teléfono verificado</p>
-                        <p className="text-sm text-green-600">{user.phoneNumber}</p>
-                    </div>
-                    <Button
+                {!user.phoneNumber && (
+                    <button
                         type="button"
-                        variant="ghost"
-                        size="sm"
                         onClick={() => setPhoneModalOpen(true)}
-                        className="text-green-700 hover:text-green-800 hover:bg-green-100"
+                        className="w-full flex items-center gap-3 p-3 bg-amber-50 rounded-lg border border-amber-200 hover:bg-amber-100 transition-colors"
                     >
-                        Cambiar
-                    </Button>
-                    <PhoneVerificationModal
-                        open={phoneModalOpen}
-                        onOpenChange={setPhoneModalOpen}
-                        mode="change"
-                        onSuccess={handlePhoneVerified}
-                    />
-                </div> */}
-            </>
-
-        );
-    }
-
-    // Usuario autenticado sin teléfono verificado
-    if (user && !user.phoneNumber) {
-        return (
-            <>
-                <button
-                    type="button"
-
-                    onClick={() => setPhoneModalOpen(true)}
-                    className="w-full flex items-center gap-3 p-3 bg-amber-50 rounded-lg border border-amber-200 hover:bg-amber-100 transition-colors"
-                >
-                    <Phone className="w-5 h-5 text-amber-600" />
-                    <div className="flex-1 text-left">
-                        <p className="text-sm text-amber-700 font-medium">Verifica tu número de teléfono</p>
-                        <p className="text-xs text-amber-600">Requerido para completar tu pedido</p>
-                    </div>
-                </button>
+                        <Phone className="w-5 h-5 text-amber-600" />
+                        <div className="flex-1 text-left">
+                            <p className="text-sm text-amber-700 font-medium">Verifica tu número de teléfono</p>
+                            <p className="text-xs text-amber-600">Requerido para completar tu pedido</p>
+                        </div>
+                    </button>
+                )}
                 <PhoneVerificationModal
                     open={phoneModalOpen}
                     onOpenChange={setPhoneModalOpen}
                     mode="link"
-                    onSuccess={handlePhoneVerified}
+                    onSuccess={handlePhoneChange}
                 />
             </>
         );

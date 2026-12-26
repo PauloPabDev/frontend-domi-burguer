@@ -1,44 +1,85 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
+import { motion, useAnimationControls, useReducedMotion } from "framer-motion";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PhoneNumberInput } from "@/components/ui/inputPhone";
 import { useAuth } from "@/contexts/AuthContext";
-import {
-  PhoneAuthProvider,
-  linkWithCredential,
-  unlink,
-} from "firebase/auth";
+import { PhoneAuthProvider, unlink, updatePhoneNumber, type User } from "firebase/auth";
 import { getOrCreateRecaptchaVerifier, clearRecaptchaVerifier } from "@/lib/recaptcha";
 import { auth } from "@/lib/firebase";
+import { classifyOtpError, extractOtpCode, secondsLeft } from "@/lib/phoneOtp";
+import { useWebOtp } from "@/hooks/useWebOtp";
 import { Modal } from "@/components/ui/modal";
 import { track } from "@/utils/analytics";
 import { ConfirmModal } from "@/components/ui/modal/presets/ConfirmModal";
 import { modalErrorVariants } from "@/components/ui/modal/variants";
 import { cn } from "@/lib/utils";
 import { getAuthErrorMessage } from "@/utils/authErrors";
+import { PHONE_VERIFICATION } from "@/utils/constants/verificationConstants";
+import { PhoneVerifiedCelebration } from "./PhoneVerifiedCelebration";
 
 interface PhoneVerificationModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mode?: "link" | "change";
+  /**
+   * Se llama apenas el teléfono queda verificado, mientras se ve la felicitación.
+   * No hay que cerrar el modal aquí: se cierra solo con onOpenChange(false).
+   */
   onSuccess?: (phoneNumber: string) => void;
+  /** Ponerlo en false donde el modal ES la página (/verify-phone): ahí "atrás" ya sale de ella */
+  handleBackButton?: boolean;
 }
+
+const { CODE_LENGTH, CODE_VALIDITY_SECONDS, MIN_PHONE_LENGTH, RESEND_COOLDOWN_SECONDS, SEND_STUCK_SECONDS, SUCCESS_VISIBLE_MS } =
+  PHONE_VERIFICATION;
+
+// El código pendiente se recuerda en sessionStorage: al ir a Mensajes a leer el SMS,
+// el celular puede recargar la página y no se debe perder el paso.
+const STORAGE_KEY_VERIFICATION_ID = "phone_verification_id";
+const STORAGE_KEY_PHONE = "phone_verification_phone";
+const STORAGE_KEY_TIMESTAMP = "phone_verification_timestamp";
+
+const saveVerificationState = (verificationId: string, phone: string, sentAt: number) => {
+  sessionStorage.setItem(STORAGE_KEY_VERIFICATION_ID, verificationId);
+  sessionStorage.setItem(STORAGE_KEY_PHONE, phone);
+  sessionStorage.setItem(STORAGE_KEY_TIMESTAMP, sentAt.toString());
+};
+
+const clearVerificationState = () => {
+  sessionStorage.removeItem(STORAGE_KEY_VERIFICATION_ID);
+  sessionStorage.removeItem(STORAGE_KEY_PHONE);
+  sessionStorage.removeItem(STORAGE_KEY_TIMESTAMP);
+};
+
+const readVerificationState = () => {
+  const verificationId = sessionStorage.getItem(STORAGE_KEY_VERIFICATION_ID);
+  const phone = sessionStorage.getItem(STORAGE_KEY_PHONE);
+  const sentAt = Number(sessionStorage.getItem(STORAGE_KEY_TIMESTAMP) ?? NaN);
+  if (!verificationId || !phone || secondsLeft(sentAt, CODE_VALIDITY_SECONDS) === 0) return null;
+  return { verificationId, phone, sentAt };
+};
 
 export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
   open,
   onOpenChange,
   mode = "link",
   onSuccess,
+  handleBackButton = true,
 }) => {
-  const { user, error, clearError } = useAuth();
+  const { user } = useAuth();
+  const reduceMotion = useReducedMotion();
+  const codeShake = useAnimationControls();
 
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
-  const [step, setStep] = useState<"phone" | "code">("phone");
+  const [step, setStep] = useState<"phone" | "code" | "success">("phone");
 
   const [sending, setSending] = useState(false);
+  const [sendStuck, setSendStuck] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [unlinking, setUnlinking] = useState(false);
 
@@ -46,142 +87,177 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [showUnlinkConfirm, setShowUnlinkConfirm] = useState(false);
 
-  const [verificationId, setVerificationId] = useState<string | null>(null);
+  const [sentAt, setSentAt] = useState(0);
+  const [now, setNow] = useState(0);
+  const resendIn = secondsLeft(sentAt, RESEND_COOLDOWN_SECONDS, now);
 
-  const [timeLeft, setTimeLeft] = useState(0);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const otpAbortRef = useRef<AbortController | null>(null);
+  // En refs porque el SMS puede llegar solo entre un render y otro
+  const pendingRef = useRef<{ verificationId: string; phone: string } | null>(null);
+  const codeRef = useRef("");
+  const verifyingRef = useRef(false);
+  const sendAttemptRef = useRef(0);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const codeInputRef = useRef<HTMLInputElement>(null);
 
-  const recaptchaContainerId = "phone-modal-recaptcha";
+  // Uno por instancia: el carrito monta dos modales y con el mismo id se borraban el reCAPTCHA entre sí
+  const recaptchaContainerId = `phone-recaptcha-${useId().replace(/\W/g, "")}`;
+  const codeInputId = useId();
 
-  // Claves para sessionStorage
-  const STORAGE_KEY_VERIFICATION_ID = "phone_verification_id";
-  const STORAGE_KEY_PHONE = "phone_verification_phone";
-  const STORAGE_KEY_TIMESTAMP = "phone_verification_timestamp";
-  const CODE_VALIDITY_SECONDS = 5 * 60; // 5 minutos
-
-  // Función para guardar estado en sessionStorage
-  const saveVerificationState = (vid: string, phoneNumber: string) => {
-    sessionStorage.setItem(STORAGE_KEY_VERIFICATION_ID, vid);
-    sessionStorage.setItem(STORAGE_KEY_PHONE, phoneNumber);
-    sessionStorage.setItem(STORAGE_KEY_TIMESTAMP, Date.now().toString());
+  const updateCode = (value: string) => {
+    codeRef.current = value;
+    setCode(value);
   };
 
-  // Función para limpiar estado de sessionStorage
-  const clearVerificationState = () => {
-    sessionStorage.removeItem(STORAGE_KEY_VERIFICATION_ID);
-    sessionStorage.removeItem(STORAGE_KEY_PHONE);
-    sessionStorage.removeItem(STORAGE_KEY_TIMESTAMP);
+  const { listen, stop: stopListeningForSms } = useWebOtp();
+
+  const goToPhoneStep = (keepPhone: boolean) => {
+    stopListeningForSms();
+    clearVerificationState();
+    pendingRef.current = null;
+    updateCode("");
+    setSentAt(0);
+    if (!keepPhone) setPhone("");
+    setStep("phone");
   };
 
-  // Función para obtener el tiempo restante desde sessionStorage
-  const getRemainingTime = (): number => {
-    const timestamp = sessionStorage.getItem(STORAGE_KEY_TIMESTAMP);
-    if (!timestamp) return 0;
-
-    const elapsed = Math.floor((Date.now() - parseInt(timestamp)) / 1000);
-    const remaining = CODE_VALIDITY_SECONDS - elapsed;
-    return remaining > 0 ? remaining : 0;
-  };
-
-  useEffect(() => {
-    return () => {
-      clearRecaptchaVerifier(recaptchaContainerId);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (open) {
-      track('phone_verification_opened', { mode });
-      // Intentar restaurar estado previo de verificación
-      const savedVerificationId = sessionStorage.getItem(STORAGE_KEY_VERIFICATION_ID);
-      const savedPhone = sessionStorage.getItem(STORAGE_KEY_PHONE);
-      const remainingTime = getRemainingTime();
-
-      if (savedVerificationId && savedPhone && remainingTime > 0) {
-        // Restaurar al paso de código si hay una verificación pendiente válida
-        setVerificationId(savedVerificationId);
-        setPhone(savedPhone);
-        setStep("code");
-        setTimeLeft(remainingTime);
-        setCode("");
-        setErrorMsg(null);
-        setSuccessMsg("Código enviado anteriormente. Ingresa el código para verificar.");
-      } else {
-        // Limpiar estado expirado y empezar de nuevo
-        clearVerificationState();
-        setPhone("");
-        setCode("");
-        setStep("phone");
-        setErrorMsg(null);
-        setSuccessMsg(null);
-        setVerificationId(null);
-      }
-      clearError();
-    } else {
-      clearRecaptchaVerifier(recaptchaContainerId);
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-    }
-  }, [open, clearError]);
-
-  useEffect(() => {
-    if (step === "code") {
-      setTimeLeft(15 * 60);
-
-      if (timerRef.current) clearInterval(timerRef.current);
-
-      timerRef.current = setInterval(() => {
-        setTimeLeft((s) => {
-          if (s <= 1) {
-            if (timerRef.current) clearInterval(timerRef.current);
-            return 0;
+  const showError = (e: unknown, during: "send" | "verify") => {
+    const error = getAuthErrorMessage(e);
+    track("phone_verification_error", { code: error.code, during });
+    setErrorMsg(
+      classifyOtpError(error.code) === "change-number"
+        ? {
+            message: "Ese número ya está en otra cuenta de Domi Burguer.",
+            hint: "Usa otro número, o entra con la cuenta en la que lo verificaste antes.",
           }
-          return s - 1;
-        });
-      }, 1000);
+        : { message: error.message, hint: error.hint }
+    );
+  };
 
-      // WebOTP: autocompletar código desde SMS
-      if ("OTPCredential" in window) {
-        const ac = new AbortController();
-        otpAbortRef.current = ac;
+  /**
+   * Firebase pudo guardar el teléfono aunque la respuesta no llegara (se cayó la red) o
+   * aunque el código ya se hubiera usado. Antes eso mostraba un error con el teléfono verificado.
+   */
+  const wasSavedAnyway = async (currentUser: User, verifiedPhone: string, previousPhone: string | null) => {
+    if (previousPhone === verifiedPhone) return false;
+    try {
+      await currentUser.reload();
+      return currentUser.phoneNumber === verifiedPhone;
+    } catch {
+      return false;
+    }
+  };
 
-        navigator.credentials
-          .get({ otp: { transport: ["sms"] }, signal: ac.signal } as CredentialRequestOptions)
-          .then((credential) => {
-            if (credential && "code" in credential) {
-              setCode((credential as OTPCredential).code);
-            }
-          })
-          .catch(() => {
-            // El usuario rechazó o el SMS no llegó a tiempo — flujo manual normal
-          });
+  const celebrate = (via: string, verifiedPhone: string) => {
+    track("phone_verified", { mode, via });
+    stopListeningForSms();
+    clearVerificationState();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setStep("success");
+    // La página se actualiza detrás mientras se ve la felicitación: al cerrarse no hay que esperar nada
+    onSuccess?.(verifiedPhone);
+    closeTimerRef.current = setTimeout(() => onOpenChange(false), SUCCESS_VISIBLE_MS);
+  };
+
+  const handleVerify = async (via: "typed" | "webotp" | "button") => {
+    const pending = pendingRef.current;
+    const value = codeRef.current;
+    // El ref, y no el estado, evita mandar el mismo código dos veces con un doble toque
+    if (!user || !pending || value.length < CODE_LENGTH || verifyingRef.current) return;
+
+    verifyingRef.current = true;
+    setVerifying(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    const previousPhone = user.phoneNumber;
+
+    try {
+      // Sirve para agregar y para cambiar: el número viejo solo se reemplaza si el código es correcto
+      await updatePhoneNumber(user, PhoneAuthProvider.credential(pending.verificationId, value));
+      celebrate(via, pending.phone);
+    } catch (e: unknown) {
+      const failure = classifyOtpError(getAuthErrorMessage(e).code);
+      if (failure !== "retype" && failure !== "change-number" && (await wasSavedAnyway(user, pending.phone, previousPhone))) {
+        celebrate(via, pending.phone);
+        return;
       }
+      showError(e, "verify");
+      if (failure === "change-number") {
+        goToPhoneStep(true);
+        return;
+      }
+      if (failure === "resend") setSentAt(0); // ese código ya no sirve: que pueda pedir otro de una vez
+      if (failure !== "retry") {
+        updateCode("");
+        if (!reduceMotion) void codeShake.start({ x: [0, -9, 8, -6, 4, 0], transition: { duration: 0.36 } });
+      }
+      codeInputRef.current?.focus();
+    } finally {
+      verifyingRef.current = false;
+      setVerifying(false);
+    }
+  };
+
+  /** Guarda el código y, si ya está completo, lo verifica sin esperar el botón */
+  const receiveCode = (raw: string, via: "typed" | "webotp") => {
+    const next = extractOtpCode(raw);
+    const changed = next !== codeRef.current;
+    updateCode(next);
+    if (changed && next.length === CODE_LENGTH) void handleVerify(via);
+  };
+
+  const listenForSms = () => listen((value) => receiveCode(value, "webotp"));
+
+  useEffect(() => {
+    return () => {
+      clearRecaptchaVerifier(recaptchaContainerId);
+      clearTimeout(closeTimerRef.current);
+    };
+  }, [recaptchaContainerId]);
+
+  useEffect(() => {
+    if (!open) {
+      clearRecaptchaVerifier(recaptchaContainerId);
+      clearTimeout(closeTimerRef.current);
+      stopListeningForSms();
+      return;
     }
 
+    track("phone_verification_opened", { mode });
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    const pending = readVerificationState();
+    if (pending) {
+      pendingRef.current = pending;
+      updateCode("");
+      setPhone(pending.phone);
+      setSentAt(pending.sentAt);
+      setNow(Date.now());
+      setStep("code");
+      listenForSms();
+    } else {
+      goToPhoneStep(false);
+    }
+    // Solo al abrir o cerrar: con más dependencias se borraba lo que la persona iba escribiendo
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const countingDown = open && step === "code";
+  useEffect(() => {
+    if (!countingDown) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [countingDown]);
+
+  useEffect(() => {
+    if (!sending) return;
+    const timer = setTimeout(() => setSendStuck(true), SEND_STUCK_SECONDS * 1000);
     return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-      if (otpAbortRef.current) {
-        otpAbortRef.current.abort();
-        otpAbortRef.current = null;
-      }
+      clearTimeout(timer);
+      setSendStuck(false);
     };
-  }, [step]);
-
-  const formatMMSS = (total: number) => {
-    const m = Math.floor(total / 60)
-      .toString()
-      .padStart(2, "0");
-    const s = (total % 60).toString().padStart(2, "0");
-    return `${m}:${s}`;
-  };
-
-  const normalizePhone = (phoneValue: string): string => {
-    // PhoneNumberInput ya devuelve el número con código de país (ej: +57, +1, +34)
-    return phoneValue;
-  };
+  }, [sending]);
 
   const handleSendCode = async () => {
     if (!user) {
@@ -192,9 +268,8 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
       return;
     }
 
-    const normalized = normalizePhone(phone);
     // Validación básica: debe tener al menos código de país (+X) y algunos dígitos
-    if (!normalized || normalized.length < 8) {
+    if (!phone || phone.length < MIN_PHONE_LENGTH) {
       setErrorMsg({
         message: "Ingresa un número de teléfono válido.",
         hint: "Revisa que hayas escrito el número completo, sin espacios ni letras, incluyendo el indicativo del país (ej: +57 300 123 4567).",
@@ -202,98 +277,41 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
       return;
     }
 
-    try {
-      setErrorMsg(null);
-      setSuccessMsg(null);
-      setSending(true);
-
-      const recaptchaVerifier = getOrCreateRecaptchaVerifier(recaptchaContainerId);
-      const provider = new PhoneAuthProvider(auth);
-
-      const vid = await provider.verifyPhoneNumber(normalized, recaptchaVerifier);
-
-      setVerificationId(vid);
-      saveVerificationState(vid, normalized);
-      setStep("code");
-      setSuccessMsg("Código enviado por SMS. Escríbelo abajo para confirmar.");
-    } catch (e: unknown) {
-      const { message, hint } = getAuthErrorMessage(e);
-      setErrorMsg({ message, hint });
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const handleVerifyAndLink = async () => {
-    if (!user) {
-      setErrorMsg({
-        message: "Debes iniciar sesión para verificar tu teléfono.",
-        hint: "Inicia sesión y vuelve a intentarlo.",
-      });
-      return;
-    }
-
-    if (!verificationId) {
-      setErrorMsg({
-        message: "Primero envía el código SMS.",
-        hint: "Presiona \"Enviar código\" antes de escribir el código de verificación.",
-      });
-      return;
-    }
-
-    if (!code || code.length < 6) {
-      setErrorMsg({
-        message: "El código debe tener 6 dígitos.",
-        hint: "Revisa el SMS que recibiste y escribe los 6 dígitos del código.",
-      });
-      return;
-    }
-
-    try {
-      setErrorMsg(null);
-      setSuccessMsg(null);
-      setVerifying(true);
-
-      if (mode === "change" && user.phoneNumber) {
-        try {
-          await unlink(user, "phone");
-        } catch {
-          console.warn("No se pudo desvincular el teléfono anterior");
-        }
-      }
-
-      const credential = PhoneAuthProvider.credential(verificationId, code);
-      await linkWithCredential(user, credential);
-
-      await user.reload();
-
-      // Limpiar estado de verificación al completar exitosamente
-      clearVerificationState();
-
-      setSuccessMsg("Teléfono verificado y vinculado exitosamente.");
-
-      // Esperar un momento para mostrar el mensaje de éxito y luego cerrar el modal
-      setTimeout(() => {
-        if (onSuccess) {
-          onSuccess(normalizePhone(phone));
-        }
-        onOpenChange(false);
-      }, 1500);
-    } catch (e: unknown) {
-      const { message, hint } = getAuthErrorMessage(e);
-      setErrorMsg({ message, hint });
-    } finally {
-      setVerifying(false);
-    }
-  };
-
-  const handleResend = () => {
-    clearVerificationState();
-    setCode("");
-    setStep("phone");
-    setVerificationId(null);
+    const attempt = ++sendAttemptRef.current;
+    const isResend = step === "code";
+    // Mientras sale el nuevo SMS, un código que llegue no se debe probar contra el envío anterior
+    const previousPending = pendingRef.current;
+    pendingRef.current = null;
     setErrorMsg(null);
     setSuccessMsg(null);
+    setSendStuck(false);
+    setSending(true);
+    updateCode("");
+    // Antes de pedir el SMS: Chrome solo entrega los que llegan después de empezar a escuchar
+    listenForSms();
+
+    try {
+      const recaptchaVerifier = getOrCreateRecaptchaVerifier(recaptchaContainerId);
+      const verificationId = await new PhoneAuthProvider(auth).verifyPhoneNumber(phone, recaptchaVerifier);
+
+      const at = Date.now();
+      pendingRef.current = { verificationId, phone };
+      saveVerificationState(verificationId, phone, at);
+      setSentAt(at);
+      setNow(at);
+      setStep("code");
+      setSending(false);
+      if (isResend) setSuccessMsg("Te enviamos otro código. Usa el más reciente.");
+      // El SMS pudo llegar (y leerse) antes que esta respuesta
+      if (codeRef.current.length === CODE_LENGTH) void handleVerify("webotp");
+      else if (isResend) codeInputRef.current?.focus();
+    } catch (e: unknown) {
+      if (attempt !== sendAttemptRef.current) return; // lo reemplazó un intento más nuevo
+      pendingRef.current = previousPending;
+      setSending(false);
+      stopListeningForSms();
+      showError(e, "send");
+    }
   };
 
   const handleUnlinkPhone = async () => {
@@ -319,35 +337,37 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
   const title =
     mode === "change" ? "Cambiar número de teléfono" : "Verificar teléfono";
   const description =
-    mode === "change"
-      ? "Ingresa tu nuevo número de teléfono para vincularlo a tu cuenta."
-      : "Verifica tu número de celular para vincularlo a tu cuenta.";
+    step === "code"
+      ? undefined
+      : mode === "change"
+        ? "Ingresa tu nuevo número de teléfono para vincularlo a tu cuenta."
+        : "Verifica tu número de celular para vincularlo a tu cuenta.";
+  const succeeded = step === "success";
 
   return (
     <Modal
       open={open}
       onOpenChange={onOpenChange}
-      title={title}
-      description={description}
+      title={succeeded ? undefined : title}
+      description={succeeded ? undefined : description}
+      ariaLabel={succeeded ? "Teléfono verificado" : undefined}
       size="md"
       footer={false}
       variant="form"
+      dirty={sending || step === "code"}
+      handleBackButton={handleBackButton}
     >
       <div className="flex flex-col w-full gap-5">
         {/* Mensajes de error/éxito */}
-        {(errorMsg || error) && (
-          <div className={cn(modalErrorVariants({ type: "error" }), "text-left")}>
-            <p className="font-medium">{errorMsg?.message || error?.message}</p>
-            {(errorMsg?.hint || error?.hint) && (
-              <p className="mt-1 text-xs opacity-80">
-                {errorMsg?.hint || error?.hint}
-              </p>
-            )}
+        {errorMsg && (
+          <div role="alert" className={cn(modalErrorVariants({ type: "error" }), "text-left")}>
+            <p className="font-medium">{errorMsg.message}</p>
+            {errorMsg.hint && <p className="mt-1 text-xs opacity-80">{errorMsg.hint}</p>}
           </div>
         )}
 
         {successMsg && (
-          <div className={cn(modalErrorVariants({ type: "success" }))}>
+          <div role="status" className={cn(modalErrorVariants({ type: "success" }))}>
             {successMsg}
           </div>
         )}
@@ -366,7 +386,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
         />
 
         {/* Teléfono actual (solo en modo cambio) */}
-        {mode === "change" && user?.phoneNumber && (
+        {mode === "change" && step === "phone" && user?.phoneNumber && (
           <div className="p-4 border border-gray-200 rounded-xl">
             <div className="flex items-center justify-between">
               <div>
@@ -397,7 +417,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
                 placeholder="Ej: 300 123 4567"
                 className="w-full"
                 onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
-                  if (e.key === "Enter" && !sending && phone && phone.length >= 8) {
+                  if (e.key === "Enter" && !sending && phone.length >= MIN_PHONE_LENGTH) {
                     e.preventDefault();
                     handleSendCode();
                   }
@@ -407,68 +427,107 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
 
             <Button
               onClick={handleSendCode}
-              disabled={sending || !phone || phone.length < 8}
+              disabled={sending || phone.length < MIN_PHONE_LENGTH}
               className="text-white rounded-xl w-full h-12 text-base font-medium"
             >
               {sending ? "Enviando..." : "ENVIAR CÓDIGO"}
             </Button>
+
+            {sendStuck && (
+              <button
+                type="button"
+                onClick={handleSendCode}
+                className="w-full py-2 text-center text-sm text-neutral-600"
+              >
+                ¿Se quedó pensando? <span className="underline">Intentar otra vez</span>
+              </button>
+            )}
           </div>
         )}
 
         {/* Step 2: Verificar código */}
         {step === "code" && (
           <div className="space-y-4">
-            <div className="text-center py-2">
-              <p className="text-sm text-neutral-600">
-                Enviamos un código a <span className="font-semibold">{phone}</span>
-              </p>
-            </div>
+            <p className="text-sm text-neutral-600">
+              Enviamos un SMS a <span className="font-semibold text-neutral-black-80">{phone}</span>.{" "}
+              <button type="button" onClick={() => goToPhoneStep(true)} disabled={verifying} className="underline">
+                Cambiar número
+              </button>
+            </p>
 
-            <div>
-              <label className="text-xs text-neutral-500 uppercase tracking-wide mb-2 block">
-                Código de verificación
+            <motion.div animate={codeShake}>
+              <label
+                htmlFor={codeInputId}
+                className="text-xs text-neutral-500 uppercase tracking-wide mb-2 block"
+              >
+                Código de 6 dígitos
               </label>
+              {/* Sin maxLength: recortaría un código pegado como "123 456". Lo limpia extractOtpCode. */}
               <Input
+                id={codeInputId}
+                ref={codeInputRef}
+                name="one-time-code"
+                type="text"
                 value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                onChange={(e) => receiveCode(e.target.value, "typed")}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !verifying && code.length >= 6 && timeLeft > 0) {
+                  if (e.key === "Enter") {
                     e.preventDefault();
-                    handleVerifyAndLink();
+                    void handleVerify("button");
                   }
                 }}
-                maxLength={6}
-                className="w-full h-14 text-center text-2xl tracking-[0.4em] font-semibold rounded-xl border-gray-300 focus:border-primary-red"
+                readOnly={verifying}
+                aria-invalid={!!errorMsg && !code}
+                aria-describedby={`${codeInputId}-help`}
+                className={cn(
+                  "w-full h-14 text-center text-2xl! tracking-[0.4em] indent-[0.4em] font-semibold rounded-xl border-gray-300 focus:border-primary-red",
+                  errorMsg && !code && "border-primary-red"
+                )}
                 placeholder="000000"
                 inputMode="numeric"
                 autoComplete="one-time-code"
+                autoFocus
               />
-            </div>
-
-            <div className="flex justify-center">
-              <span className={`text-sm ${timeLeft < 60 ? 'text-red-500' : 'text-neutral-500'}`}>
-                Código válido por <span className="font-bold">{formatMMSS(timeLeft)}</span>
-              </span>
-            </div>
+              <p id={`${codeInputId}-help`} className="mt-2 text-center text-xs text-neutral-500">
+                Se verifica solo al completar los 6 dígitos.
+              </p>
+            </motion.div>
 
             <Button
-              onClick={handleVerifyAndLink}
-              disabled={verifying || code.length < 6 || timeLeft === 0}
+              onClick={() => handleVerify("button")}
+              disabled={verifying || code.length < CODE_LENGTH}
               className="text-white rounded-xl w-full h-12 text-base font-medium"
             >
-              {verifying ? "Verificando..." : "VERIFICAR"}
+              {verifying ? (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                  Verificando...
+                </>
+              ) : (
+                "VERIFICAR"
+              )}
             </Button>
 
             <button
               type="button"
-              onClick={handleResend}
-              disabled={sending}
-              className="text-sm text-neutral-500 hover:text-neutral-700 self-center w-full text-center py-2"
+              onClick={handleSendCode}
+              disabled={(sending && !sendStuck) || verifying || resendIn > 0}
+              className="text-sm text-neutral-600 hover:text-neutral-800 self-center w-full text-center py-2"
             >
-              ¿No recibiste el código? <span className="underline">Reenviar</span>
+              {sending && !sendStuck ? (
+                "Enviando otro código..."
+              ) : resendIn > 0 ? (
+                `¿No te llegó? Reenviar en ${resendIn} s`
+              ) : (
+                <>
+                  ¿No te llegó? <span className="underline">Reenviar código</span>
+                </>
+              )}
             </button>
           </div>
         )}
+
+        {succeeded && <PhoneVerifiedCelebration phone={phone} />}
 
         <div id={recaptchaContainerId} />
       </div>

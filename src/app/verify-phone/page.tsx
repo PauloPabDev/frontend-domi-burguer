@@ -34,17 +34,12 @@ function VerifyPhoneContent() {
         }
     }, [user, loading, router, redirectTo]);
 
-    const handleSuccess = () => {
-        router.replace(redirectTo);
-    };
-
     const handleOpenChange = (open: boolean) => {
         setModalOpen(open);
-        // Solo navegar atrás si el usuario cancela manualmente (no tiene teléfono verificado)
-        // Si ya verificó el teléfono, handleSuccess se encarga de la redirección
-        if (!open && !user?.phoneNumber) {
-            router.back();
-        }
+        if (open) return;
+        // Se cierra solo después de la felicitación; si la persona canceló, vuelve a donde estaba
+        if (user?.phoneNumber) router.replace(redirectTo);
+        else router.back();
     };
 
     if (loading) {
@@ -61,7 +56,7 @@ function VerifyPhoneContent() {
                 open={modalOpen}
                 onOpenChange={handleOpenChange}
                 mode="link"
-                onSuccess={handleSuccess}
+                handleBackButton={false}
             />
         </div>
     );

@@ -236,6 +236,12 @@ h4 {
   -ms-overflow-style: none;
 }
 
+/* Con un modal abierto Radix apaga los toques en todo el <body>. Si reCAPTCHA muestra su
+   reto de imágenes (al enviar el SMS), sin esto no se puede tocar. */
+iframe[src*="/recaptcha/"] {
+  pointer-events: auto;
+}
+
 .pac-container {
   z-index: 99999 !important;
   pointer-events: auto !important;

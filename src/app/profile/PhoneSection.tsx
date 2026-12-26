@@ -14,17 +14,13 @@ const PhoneVerificationModal = dynamic(
 );
 
 export function PhoneSection() {
-    const { user, reloadUser } = useAuth();
+    const { user } = useAuth();
     const [modalOpen, setModalOpen] = useState(false);
     const [modalMode, setModalMode] = useState<"link" | "change">("link");
 
     const handleOpenModal = (mode: "link" | "change") => {
         setModalMode(mode);
         setModalOpen(true);
-    };
-
-    const handlePhoneVerified = async () => {
-        await reloadUser();
     };
 
     if (!user) return null;
@@ -67,7 +63,6 @@ export function PhoneSection() {
                 open={modalOpen}
                 onOpenChange={setModalOpen}
                 mode={modalMode}
-                onSuccess={handlePhoneVerified}
             />
         </>
     );
