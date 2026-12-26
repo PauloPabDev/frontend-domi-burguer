@@ -37,6 +37,11 @@ export const AUTH_ERROR_MESSAGES: Record<string, AuthErrorMessage> = {
     message: "Se alcanzó el límite de mensajes SMS del sistema.",
     hint: "Es un problema temporal de nuestro servidor. Espera unos minutos y vuelve a intentarlo; si persiste, contáctanos.",
   },
+  // Firebase no documenta este código; aparece cuando no deja salir el SMS hacia un número
+  "auth/error-code:-39": {
+    message: "No pudimos enviar el SMS a este número en este momento.",
+    hint: "Espera unos minutos e inténtalo de nuevo, o usa otro número de celular.",
+  },
   "auth/too-many-requests": {
     message: "Demasiados intentos desde este dispositivo o número.",
     hint: "Por seguridad, espera unos minutos antes de volver a intentarlo.",

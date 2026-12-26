@@ -25,7 +25,7 @@ export default function Cart() {
   const { handleSubmitWithValidation, isSubmitting } = useCartSubmit();
 
   // Verificación de teléfono integrada
-  const { user, reloadUser } = useAuth();
+  const { user } = useAuth();
   const { setFormData } = useCheckoutFormStore();
   const [phoneModalOpen, setPhoneModalOpen] = useState(false);
   const [hasCheckedPhone, setHasCheckedPhone] = useState(false);
@@ -42,11 +42,9 @@ export default function Cart() {
   }, [user, hasCheckedPhone]);
 
   // Callback cuando el teléfono se verifica exitosamente
-  const handlePhoneVerified = async (phoneNumber: string) => {
-    await reloadUser();
-    // Actualizar el formData con el número verificado
+  const handlePhoneVerified = (phoneNumber: string) => {
+    // Actualizar el formData con el número verificado (el modal se cierra solo)
     setFormData({ phone: phoneNumber });
-    setPhoneModalOpen(false);
   };
 
   return (
