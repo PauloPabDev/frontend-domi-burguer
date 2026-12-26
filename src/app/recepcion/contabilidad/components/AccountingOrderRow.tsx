@@ -12,26 +12,23 @@ import { formatCOP } from '@/components/ui/OrderItemsList';
 import { cn } from '@/lib/utils';
 import { courierLabel, paymentStatusLabel, readableName, summarizeItems } from '../orderRowData';
 
-function PaymentSummary({ order }: { order: WorkerOrder }) {
+function PaymentBadge({ order }: { order: WorkerOrder }) {
   const paid = order.payment?.status === 'approved';
   const logo = PAYMENT_LOGOS[order.paymentMethod];
   return (
-    <div className="ml-auto flex items-center gap-2 shrink-0">
-      <span
-        className={cn(
-          'flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap',
-          paid ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800',
-        )}
-      >
-        {logo ? (
-          <Image src={logo.src} alt="" width={14} height={14} className="object-contain rounded-sm shrink-0" />
-        ) : (
-          <CreditCard size={12} className="shrink-0" aria-hidden="true" />
-        )}
-        {PAYMENT_LABELS[order.paymentMethod] ?? (order.paymentMethod || 'Sin método')} · {paymentStatusLabel(order.payment?.status)}
-      </span>
-      <span className="text-sm font-bold text-neutral-black-80 whitespace-nowrap">{formatCOP(order.totalPrice)}</span>
-    </div>
+    <span
+      className={cn(
+        'flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap',
+        paid ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800',
+      )}
+    >
+      {logo ? (
+        <Image src={logo.src} alt="" width={14} height={14} className="object-contain rounded-sm shrink-0" />
+      ) : (
+        <CreditCard size={12} className="shrink-0" aria-hidden="true" />
+      )}
+      {PAYMENT_LABELS[order.paymentMethod] ?? (order.paymentMethod || 'Sin método')} · {paymentStatusLabel(order.payment?.status)}
+    </span>
   );
 }
 
@@ -64,11 +61,11 @@ export function AccountingOrderRow({
     >
       {/* Un clic en cualquier parte la despliega (los chips tienen su propio menú) */}
       <div onClick={toggle} className="cursor-pointer space-y-2 px-3 py-2.5 sm:px-4">
-        {/* Celular: número, cliente y hora arriba; estado y pago debajo. Computador: todo en una línea. */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {/* Celular: número, cliente, total y hora arriba; estado y pago debajo. Computador: todo en una línea. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 md:flex-nowrap">
           <OrderNumberChip orderNumber={order.dailyOrderNumber} order={order} />
 
-          <div className="flex min-w-0 flex-1 sm:max-w-[200px]">
+          <div className="flex min-w-0 flex-1 md:max-w-[220px] md:flex-initial">
             <OrderClientChip
               name={order.client?.name ?? order.user?.name}
               phone={order.client?.phone ?? order.user?.phone}
@@ -81,14 +78,15 @@ export function AccountingOrderRow({
             />
           </div>
 
-          <div className="order-1 flex basis-full items-center gap-2 sm:order-none sm:flex-1 sm:basis-auto">
+          <div className="order-1 flex shrink-0 basis-full flex-wrap items-center gap-2 md:order-none md:grow md:basis-auto">
             <OrderStatusBadge status={order.status} className="px-2.5 py-1 text-xs whitespace-nowrap" />
-            <PaymentSummary order={order} />
+            <PaymentBadge order={order} />
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
-            <span className="text-xs font-semibold text-neutral-black-80 whitespace-nowrap">
-              {formatTime(order.createdAt)}
+            <span className="flex flex-col items-end whitespace-nowrap">
+              <span className="text-sm font-bold text-neutral-black-80">{formatCOP(order.totalPrice)}</span>
+              <span className="text-xs font-semibold text-neutral-500">{formatTime(order.createdAt)}</span>
             </span>
             <button
               type="button"
@@ -104,11 +102,11 @@ export function AccountingOrderRow({
         </div>
 
         {/* Quién lo llevó y qué llevó */}
-        <div className="flex flex-col gap-1 text-sm text-neutral-black-80 sm:flex-row sm:gap-4">
+        <div className="flex flex-col gap-1 text-sm text-neutral-black-80 md:flex-row md:gap-4">
           <span className={cn('flex shrink-0 items-center gap-1.5 font-semibold', !hasCourier && 'font-normal text-neutral-500')}>
             <Bike size={14} className="shrink-0" aria-hidden="true" />
             <span className="sr-only">Domiciliario: </span>
-            <span className="sm:max-w-[180px] sm:truncate">{courierLabel(order)}</span>
+            <span className="md:max-w-[180px] md:truncate">{courierLabel(order)}</span>
           </span>
           <span className="line-clamp-2 min-w-0">
             <span className="sr-only">Productos: </span>
