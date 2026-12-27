@@ -1,6 +1,7 @@
 import { CourierOrder } from '@/types/courier';
 import { OrderStatus } from '@/types/orders';
 import { getApiUrl } from '@/utils/apiUrl';
+import { HttpError } from '@/utils/httpError';
 
 export class CourierService {
   private static get API_URL(): string {
@@ -48,7 +49,7 @@ export class CourierService {
     );
 
     if (!response.ok) {
-      throw new Error('Error al obtener el historial');
+      throw new HttpError('Error al obtener el historial', response.status);
     }
 
     return await response.json();

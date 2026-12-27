@@ -29,6 +29,8 @@ function StatItem({ icon, value, label }: StatItemProps) {
 
 interface HistoryStatsCardProps {
   stats: CourierStats;
+  /** El día de estas cifras */
+  day: Date;
 }
 
 function fireConfetti() {
@@ -43,10 +45,10 @@ function fireConfetti() {
   });
 }
 
-export function HistoryStatsCard({ stats }: HistoryStatsCardProps) {
+export function HistoryStatsCard({ stats, day }: HistoryStatsCardProps) {
   const goalReachedRef = useRef(false);
 
-  const today = new Date().toLocaleDateString('es-CO', {
+  const dayLabel = day.toLocaleDateString('es-CO', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -73,7 +75,7 @@ export function HistoryStatsCard({ stats }: HistoryStatsCardProps) {
         className="w-full text-left bg-primary-red px-5 pt-5 pb-4 active:opacity-90 transition-opacity"
         onClick={isGoalReached ? fireConfetti : undefined}
       >
-        <p className="text-xs text-white/70 capitalize mb-1">{today}</p>
+        <p className="text-xs text-white/70 capitalize mb-1">{dayLabel}</p>
         <p className="text-6xl font-bold text-white">{formatCOP(stats.earnings)}</p>
         <p className="text-sm text-white/80 mt-0.5">Recaudo del día</p>
       </button>

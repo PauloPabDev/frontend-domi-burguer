@@ -10,6 +10,7 @@ import { Product } from '@/types/product';
 import { ClientService } from '@/services/clientService';
 import { LocationService } from '@/services/locationService';
 import { UserService } from '@/services/userService';
+import type { Details } from '@/lib/offlineBoard';
 
 type CourierInfo = NonNullable<WorkerOrder['courier']>;
 type ClientInfo = NonNullable<WorkerOrder['client']>;
@@ -126,6 +127,8 @@ export function useEnrichedOrders(
   kitchens: WorkerKitchen[] = [],
   /** 'saved' si las órdenes salieron del equipo y no del servidor */
   boardSource: 'server' | 'saved' = 'server',
+  /** Recibe lo que se trae de la API, para guardarlo en el equipo. Debe ser estable. */
+  onDetails?: (details: Details) => void,
 ): WorkerOrder[] {
   const { user } = useAuth();
   const { products } = useProducts();
@@ -209,13 +212,16 @@ export function useEnrichedOrders(
         return; // sin internet: se vuelven a pedir cuando lleguen las órdenes
       }
       const promises: Promise<void>[] = [];
+      const fetched: Required<Details> = { clients: {}, users: {}, couriers: {}, locations: {} };
 
       for (const id of missingCouriers) {
         inFlight.current.add(`courier:${id}`);
         promises.push(
           UserService.getUserById(id, token)
             .then(({ body }) => {
-              courierCache.current.set(id, { id: body.id, name: body.name, photoURL: body.photoUrl });
+              const courier = { id: body.id, name: body.name, photoURL: body.photoUrl };
+              courierCache.current.set(id, courier);
+              fetched.couriers[id] = courier;
             })
             .catch(() => { })
             .finally(() => inFlight.current.delete(`courier:${id}`)),
@@ -227,7 +233,9 @@ export function useEnrichedOrders(
         promises.push(
           ClientService.getById(id, token)
             .then(({ body }) => {
-              clientCache.current.set(id, { name: body.name, phone: body.phone, email: body.email, photoURL: body.photoUrl });
+              const client = { name: body.name, phone: body.phone, email: body.email, photoURL: body.photoUrl };
+              clientCache.current.set(id, client);
+              fetched.clients[id] = client;
             })
             .catch(() => { })
             .finally(() => inFlight.current.delete(`client:${id}`)),
@@ -239,7 +247,9 @@ export function useEnrichedOrders(
         promises.push(
           UserService.getUserById(id, token)
             .then(({ body }) => {
-              userCache.current.set(id, { name: body.name, phone: body.phone || undefined, email: body.email, photoURL: body.photoUrl });
+              const orderUser = { name: body.name, phone: body.phone || undefined, email: body.email, photoURL: body.photoUrl };
+              userCache.current.set(id, orderUser);
+              fetched.users[id] = orderUser;
             })
             .catch(() => { })
             .finally(() => inFlight.current.delete(`user:${id}`)),
@@ -262,6 +272,7 @@ export function useEnrichedOrders(
                 comment: body.comment || undefined,
               });
               locationObjCache.current.set(id, body);
+              fetched.locations[id] = body;
             })
             .catch(() => { })
             .finally(() => inFlight.current.delete(`location:${id}`)),
@@ -269,13 +280,14 @@ export function useEnrichedOrders(
       }
 
       await Promise.allSettled(promises);
+      onDetails?.(fetched);
 
       // Aunque entretanto haya llegado otra orden: ese otro pase no volvió a pedir estos datos
       if (mounted.current) refresh();
     };
 
     fetchAll();
-  }, [orders, user, products, boardSource]); // kitchens se lee via kitchensRef para evitar el loop
+  }, [orders, user, products, boardSource, onDetails]); // kitchens se lee via kitchensRef para evitar el loop
 
   return enriched;
 }

@@ -29,8 +29,9 @@ import { getSocketUrl, SOCKET_OPTIONS } from '@/utils/socketConfig';
 import { useBoardStatus } from '@/hooks/offline/useBoardStatus';
 import { BoardReadOnlyProvider } from '@/contexts/BoardReadOnlyContext';
 import type { BoardStatus } from '@/lib/boardStatus';
-import { isBoardRole } from '@/lib/offlineBoard';
-import { loadBoard, type BoardOwner } from '@/lib/offlineStore';
+import { useKeepOffline } from '@/hooks/offline/useKeepOffline';
+import { isBoardRole, type BoardOwner, type Details } from '@/lib/offlineBoard';
+import { loadBoard, saveDetails, type LeftOrders } from '@/lib/offlineStore';
 
 // Tiempo máximo esperando la respuesta (ack) del servidor a una solicitud
 const ACK_TIMEOUT_MS = 10_000;
@@ -49,8 +50,8 @@ interface SocketContextType {
   lastSyncAt: number | null;
   /** 'saved': las órdenes en pantalla salieron de este equipo, no del servidor */
   ordersSource: 'server' | 'saved';
-  /** De quién son las órdenes en pantalla y a qué hora estaban al día; null si no vienen del servidor */
-  getSaveTarget: () => { owner: BoardOwner; syncedAt: number } | null;
+  /** Guarda en el equipo los clientes, direcciones… que una pantalla acaba de traer de la API */
+  keepDetails: (details: Details) => void;
   reconnect: () => void;
   changeKitchen: (kitchenId: string | null) => void;
   /** Ubicación en vivo de domiciliarios (Traccar). Solo se llena para recepción/admin. */
@@ -138,6 +139,21 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({
     () => (liveOwnerRef.current ? { owner: liveOwnerRef.current, syncedAt: lastSeenRef.current } : null),
     [],
   );
+
+  // Lo que sale del tablero (facturado, reasignado, eliminado) hasta la próxima vez que se guarda
+  const leftRef = useRef<LeftOrders>({ removed: [], deletedIds: [] });
+  const takeLeft = useCallback(() => {
+    const left = leftRef.current;
+    leftRef.current = { removed: [], deletedIds: [] };
+    return left;
+  }, []);
+
+  useKeepOffline({ user, orders, live, kitchenId: initialKitchenId ?? null, getSaveTarget, takeLeft });
+
+  const keepDetails = useCallback((details: Details) => {
+    const uid = userRef.current?.uid;
+    if (uid && isBoardRole(role)) void saveDetails({ uid, role }, details);
+  }, [role]);
 
   const sortOrders = useCallback((list: WorkerOrder[]) => {
     return [...list].sort((a, b) => a.dailyOrderNumber - b.dailyOrderNumber);
@@ -406,6 +422,7 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({
 
     socketRef.current.on('order/remove', (raw: RawSocketOrder) => {
       const order = normalizeSocketOrder(raw);
+      leftRef.current.removed = [...leftRef.current.removed.filter((o) => o.id !== order.id), order];
       orderIdsRef.current.delete(order.id);
       courierAssignedIdsRef.current.delete(order.id);
       setOrders((prev) => {
@@ -479,6 +496,7 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({
 
     socketRef.current.on('order/delete', (raw: RawSocketOrder) => {
       const order = normalizeSocketOrder(raw);
+      leftRef.current.deletedIds.push(order.id);
       orderIdsRef.current.delete(order.id);
       courierAssignedIdsRef.current.delete(order.id);
       setOrders((prev) => {
@@ -586,7 +604,7 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({
         boardStatus,
         lastSyncAt,
         ordersSource,
-        getSaveTarget,
+        keepDetails,
         reconnect,
         changeKitchen,
         courierLocations,

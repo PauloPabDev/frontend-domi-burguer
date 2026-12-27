@@ -177,7 +177,7 @@ export class WorkerOrderService {
     const response = await fetch(`${this.API_URL}api/v2/orders/day?${params}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (!response.ok) throw new Error('Error al obtener pedidos del día');
+    if (!response.ok) throw new HttpError('Error al obtener pedidos del día', response.status);
     return response.json();
   }
 

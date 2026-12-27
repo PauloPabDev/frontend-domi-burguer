@@ -4,7 +4,6 @@ import { useState, useRef, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSocket } from '@/contexts/SocketContext';
 import { useEnrichedOrders } from '@/hooks/useEnrichedOrders';
-import { useSaveBoard } from '@/hooks/offline/useSaveBoard';
 import { BoardStatusBanner, NoSavedOrders } from '@/components/offline/BoardStatusBanner';
 import { CourierOrderCard } from '@/components/courier/CourierOrderCard';
 import { CourierOrderCardSkeletonSlots } from '@/components/courier/CourierOrderCardSkeleton';
@@ -19,9 +18,8 @@ import { track } from '@/utils/analytics';
 
 export default function DomiciliarioPage() {
   const { user } = useAuth();
-  const { orders, boardStatus, ordersReady, ordersSource } = useSocket();
-  const enrichedOrders = useEnrichedOrders(orders, undefined, ordersSource);
-  useSaveBoard(enrichedOrders);
+  const { orders, boardStatus, ordersReady, ordersSource, keepDetails } = useSocket();
+  const enrichedOrders = useEnrichedOrders(orders, undefined, ordersSource, keepDetails);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());

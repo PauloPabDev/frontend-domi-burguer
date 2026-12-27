@@ -6,7 +6,6 @@ import { Bike, Map as MapIcon, Undo2, WifiOff } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSocket } from '@/contexts/SocketContext';
 import { useEnrichedOrders } from '@/hooks/useEnrichedOrders';
-import { useSaveBoard } from '@/hooks/offline/useSaveBoard';
 import { BoardStatusBanner, NoSavedOrders } from '@/components/offline/BoardStatusBanner';
 import { setCourierView } from '@/hooks/courier/useCourierView';
 import { CourierFocusCard, FOCUS_STATUS_LABEL } from '@/components/courier/CourierFocusCard';
@@ -40,10 +39,9 @@ const without = (map: Record<string, OrderStatus>, id: string) => {
 export default function DomiciliarioEnfoquePage() {
   const { user } = useAuth();
   const router = useRouter();
-  const { orders, boardStatus, ordersReady, ordersSource } = useSocket();
+  const { orders, boardStatus, ordersReady, ordersSource, keepDetails } = useSocket();
   const offline = boardStatus === 'offline';
-  const enrichedOrders = useEnrichedOrders(orders, undefined, ordersSource);
-  useSaveBoard(enrichedOrders);
+  const enrichedOrders = useEnrichedOrders(orders, undefined, ordersSource, keepDetails);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Estado adelantado de cada orden mientras el servidor confirma (o se puede deshacer)
   const [optimistic, setOptimistic] = useState<Record<string, OrderStatus>>({});
