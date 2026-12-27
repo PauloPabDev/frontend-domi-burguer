@@ -85,8 +85,7 @@ export function EnableNotificationsPrompt() {
                         {needsInstall ? (
                             <>
                                 Instala la app para recibir avisos de tu pedido: toca{" "}
-                                <Share className="inline w-4 h-4 -mt-1" /> Compartir y luego «Añadir a pantalla de
-                                inicio».
+                                <Share className="inline w-4 h-4 -mt-1" /> Compartir y luego «Agregar a Inicio».
                             </>
                         ) : (
                             "Activa las notificaciones y te avisamos en tu celular cuando tu pedido se esté preparando, salga hacia tu casa y llegue. Sin spam, solo lo importante."

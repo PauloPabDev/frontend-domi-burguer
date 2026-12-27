@@ -39,8 +39,9 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="format-detection" content="telephone=no" />
-        <link rel="apple-touch-icon" href="/apple-icon.png" />
-        <link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-180x180.png" />
+        {/* El icono de Android (icons/icon-512x512-maskable) a 180 px. iOS usa este y no los del
+            manifest; va sin transparencia porque iOS pinta de negro lo transparente. */}
+        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
       </head>
       <body className={montserrat.variable}>
         <AuthProvider>

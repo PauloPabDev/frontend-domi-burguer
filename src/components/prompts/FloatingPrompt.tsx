@@ -34,7 +34,7 @@ export function FloatingPrompt({ title, description, actions, onClose, closeLabe
           <LogoMobile width={32} height={45} />
           <div className="flex-1 min-w-0">
             <p className="font-bold text-sm text-neutral-black-80">{title}</p>
-            {description && <p className="text-xs text-neutral-600 mt-0.5">{description}</p>}
+            {description && <div className="text-xs text-neutral-600 mt-0.5">{description}</div>}
           </div>
           <button
             type="button"
