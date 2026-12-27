@@ -13,14 +13,14 @@ const LOOK: Record<StaleStatus, { Icon: typeof WifiOff; title: string; detail: s
   offline: {
     Icon: WifiOff,
     title: 'Sin internet',
-    detail: 'Ves las órdenes guardadas en este equipo. No se actualizan ni se pueden cambiar.',
+    detail: 'Órdenes guardadas en este equipo, solo para ver.',
     banner: 'bg-slate-700 text-white',
     page: 'bg-slate-300',
   },
   'no-realtime': {
     Icon: CloudOff,
     title: 'Sin tiempo real',
-    detail: 'No están llegando los cambios de las órdenes. Reconectando…',
+    detail: 'No están llegando los cambios. Reconectando…',
     banner: 'bg-orange-800 text-white',
     page: 'bg-orange-100',
   },
@@ -43,7 +43,7 @@ function LastSync({ at }: { at: number }) {
   }, [at]);
   const { exact, ago } = formatSyncTime(at, now);
   return (
-    <p className="text-[13px] font-bold tabular-nums">
+    <p className="mt-0.5 text-[13px] font-bold tabular-nums sm:pl-[34px]">
       Última actualización: <time dateTime={new Date(at).toISOString()}>{exact}</time> · {ago}
     </p>
   );
@@ -61,27 +61,27 @@ export function BoardStatusBanner({ className }: { className?: string }) {
   return (
     <>
       <div className={cn('fixed inset-0 -z-10', page)} aria-hidden="true" />
-      <div
-        role="status"
-        className={cn('shrink-0 flex items-center gap-3 rounded-2xl px-4 py-2.5 leading-snug', banner, className)}
-      >
-        <Icon size={22} className={cn('shrink-0', boardStatus === 'syncing' && 'motion-safe:animate-spin')} aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-extrabold">{title}</p>
-          <p className="text-[13px] font-semibold">
-            {boardStatus === 'offline' && !ordersReady ? 'No hay órdenes guardadas en este equipo.' : detail}
-          </p>
-          {ordersReady && lastSyncAt !== null && <LastSync at={lastSyncAt} />}
+      <div role="status" className={cn('shrink-0 rounded-2xl px-4 py-2.5 leading-snug', banner, className)}>
+        <div className="flex items-center gap-3">
+          <Icon size={22} className={cn('shrink-0', boardStatus === 'syncing' && 'motion-safe:animate-spin')} aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-extrabold">{title}</p>
+            <p className="text-[13px] font-semibold">
+              {boardStatus === 'offline' && !ordersReady ? 'No hay órdenes guardadas en este equipo.' : detail}
+            </p>
+          </div>
+          {boardStatus !== 'syncing' && (
+            <button
+              type="button"
+              onClick={reconnect}
+              className="shrink-0 min-h-11 rounded-full border border-white/60 px-3.5 text-[13px] font-bold hover:bg-white/10 transition-colors"
+            >
+              Reintentar
+            </button>
+          )}
         </div>
-        {boardStatus !== 'syncing' && (
-          <button
-            type="button"
-            onClick={reconnect}
-            className="shrink-0 min-h-11 rounded-full border border-white/60 px-3.5 text-[13px] font-bold hover:bg-white/10 transition-colors"
-          >
-            Reintentar
-          </button>
-        )}
+        {/* En su propio renglón: en el celular así la franja ocupa menos y la orden queda a la vista */}
+        {ordersReady && lastSyncAt !== null && <LastSync at={lastSyncAt} />}
       </div>
     </>
   );
