@@ -7,7 +7,6 @@ import { getComplementQuantities } from '@/components/ui/OrderItemsCompactList';
 import { OrderElapsedTime } from '@/components/ui/OrderElapsedTime';
 import { OrderComment } from '@/components/ui/OrderComment';
 import { OrderActionButtons } from '@/components/ui/OrderActionButtons';
-import { ClientAvatar } from '@/components/ui/OrderClientChips';
 import { cn } from '@/lib/utils';
 
 interface KitchenOrderCardCompactProps {
@@ -32,7 +31,6 @@ export const KitchenOrderCardCompact: React.FC<KitchenOrderCardCompactProps> = (
   const transition = COOK_TRANSITIONS[order.status];
   const statusConfig = STATUS_CONFIG[order.status];
   const clientName = order.client?.name ?? order.user?.name ?? 'Cliente';
-  const avatarSrc = order.clientId ? order.client?.photoURL : order.user?.photoURL;
 
   return (
     <div
@@ -45,7 +43,6 @@ export const KitchenOrderCardCompact: React.FC<KitchenOrderCardCompactProps> = (
           <span className="shrink-0 min-w-8 h-8 px-1.5 flex items-center justify-center bg-primary-red rounded-full text-sm font-bold text-white">
             {order.dailyOrderNumber}
           </span>
-          <ClientAvatar src={avatarSrc} name={clientName} size={24} />
           <span className="flex-1 min-w-0 truncate text-sm font-bold text-neutral-black-80">{clientName}</span>
           <OrderElapsedTime createdAt={order.createdAt} status={order.status} className="shrink-0 text-xs" />
         </div>

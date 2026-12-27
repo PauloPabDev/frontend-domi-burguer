@@ -238,6 +238,8 @@ interface OrderClientChipProps {
   origin?: 'public' | null;
   /** sm: fila a todo el ancho con nombre completo (card compacta de recepción) */
   size?: 'md' | 'sm';
+  /** false: el chip muestra solo el nombre (cocina). El avatar sigue en el menú que abre. */
+  showAvatar?: boolean;
   /** Si se pasa, el menú muestra las notas internas de ese cliente/usuario. Solo para vistas del personal. */
   notesTarget?: ClientNotesTarget;
 }
@@ -251,6 +253,7 @@ export function OrderClientChip({
   isUser = false,
   origin = null,
   size = 'md',
+  showAvatar = true,
   notesTarget,
 }: OrderClientChipProps) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -296,13 +299,14 @@ export function OrderClientChip({
           type="button"
           onClick={handleOpen}
           className={cn(
-            'flex items-center rounded-full pl-1 py-1 shrink-0 transition-colors',
+            'flex items-center rounded-full py-1 shrink-0 transition-colors',
+            showAvatar ? 'pl-1' : 'pl-2 min-h-8',
             size === 'sm' ? 'w-full gap-2 rounded-lg pr-2 text-left' : 'gap-2 pr-4',
             chipColorMap.compact[userKey],
             className,
           )}
         >
-          <ClientAvatar src={avatarSrc} name={name} size={size === 'sm' ? 26 : 30} />
+          {showAvatar && <ClientAvatar src={avatarSrc} name={name} size={size === 'sm' ? 26 : 30} />}
           <span
             className={cn(
               'font-bold text-neutral-black-80',
