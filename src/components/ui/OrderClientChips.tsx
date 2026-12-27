@@ -7,6 +7,8 @@ import { cn } from '@/lib/utils';
 import { NotesPanel } from '@/components/notes/NotesPanel';
 import type { NoteTargetType } from '@/types/notes';
 import { useUserProfile } from '@/hooks/useUserProfile';
+import { HighlightedText } from '@/components/ui/HighlightedText';
+import type { TextRange } from '@/lib/orderSearch';
 import type { WorkerOrder } from '@/types/worker';
 import { OrderNumberMenu } from '@/components/ui/OrderNumberMenu';
 import { Modal, ModalHeader } from '@/components/ui/modal';
@@ -240,6 +242,8 @@ interface OrderClientChipProps {
   size?: 'md' | 'sm';
   /** Si se pasa, el menú muestra las notas internas de ese cliente/usuario. Solo para vistas del personal. */
   notesTarget?: ClientNotesTarget;
+  /** Tramos del nombre que coinciden con la búsqueda de recepción (chip compacto) */
+  nameRanges?: TextRange[];
 }
 
 export function OrderClientChip({
@@ -252,6 +256,7 @@ export function OrderClientChip({
   origin = null,
   size = 'md',
   notesTarget,
+  nameRanges,
 }: OrderClientChipProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -309,7 +314,7 @@ export function OrderClientChip({
               size === 'sm' ? 'text-sm leading-tight line-clamp-2 min-w-0' : 'text-base truncate max-w-[110px]',
             )}
           >
-            {name ?? 'Cliente'}
+            <HighlightedText text={name ?? 'Cliente'} ranges={nameRanges} />
           </span>
         </button>
       )}

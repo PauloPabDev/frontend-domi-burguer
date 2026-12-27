@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { ChevronDown, PieChart } from 'lucide-react';
 import { STATUS_CONFIG } from '@/types/worker';
 import { OrderStatus } from '@/types/orders';
@@ -12,7 +12,7 @@ const OPEN_KEY = 'domi_status_pie_open';
  * los colores de STATUS_CONFIG. Visible por defecto; se oculta a un botón chico y la
  * preferencia se guarda por navegador (compartida entre recepción y admin).
  */
-export function OrderStatusPie({ orders }: { orders: { status: OrderStatus }[] }) {
+export const OrderStatusPie = memo(function OrderStatusPie({ orders }: { orders: { status: OrderStatus }[] }) {
   // Se lee tras montar para no romper la hidratación
   const [open, setOpen] = useState(true);
   useEffect(() => {
@@ -106,4 +106,4 @@ export function OrderStatusPie({ orders }: { orders: { status: OrderStatus }[] }
       </button>
     </div>
   );
-}
+});

@@ -39,6 +39,9 @@ function resolveItemNames(
   });
 }
 
+/** Último resultado de cada orden y con qué datos se armó, para devolver el mismo objeto si nada cambió */
+type EnrichmentCache = WeakMap<WorkerOrder, { inputs: unknown[]; result: WorkerOrder }>;
+
 //agrupa la información de las órdenes con la información de cocinas, productos, repartidores, clientes y direcciones etc
 function applyEnrichment(
   orders: WorkerOrder[],
@@ -49,6 +52,7 @@ function applyEnrichment(
   userCache: Map<string, UserInfo>,
   locCache: Map<string, DeliveryAddress>,
   locationObjCache: Map<string, Location>,
+  resultCache: EnrichmentCache,
 ): WorkerOrder[] {
   return orders.map((order) => {
     console.log("name order productos ", order.orderItems.map(item => item.name).join(', '));
@@ -65,6 +69,12 @@ function applyEnrichment(
       order.deliveryAddress ?? (order.locationId ? locCache.get(order.locationId) : undefined);
     const location =
       order.location ?? (order.locationId ? locationObjCache.get(order.locationId) : undefined);
+
+    // Sin esto, cada evento del socket creaba de nuevo TODAS las órdenes y se repintaban todas las cards
+    const inputs = [kitchen, courier, client, user, deliveryAddress, location, productMap];
+    const cached = resultCache.get(order);
+    if (cached && cached.inputs.every((value, i) => value === inputs[i])) return cached.result;
+
     const orderItems = productMap.size > 0 ? resolveItemNames(order.orderItems, productMap) : order.orderItems;
 
     if (
@@ -80,7 +90,7 @@ function applyEnrichment(
       return order;
     }
 
-    return {
+    const result: WorkerOrder = {
       ...order,
       orderItems,
       ...(kitchen && { kitchen: { id: kitchen.id, name: kitchen.name } }),
@@ -90,6 +100,8 @@ function applyEnrichment(
       ...(deliveryAddress && { deliveryAddress }),
       ...(location && { location }),
     };
+    resultCache.set(order, { inputs, result });
+    return result;
   });
 }
 
@@ -115,6 +127,7 @@ export function useEnrichedOrders(
   const userCache = useRef<Map<string, UserInfo>>(new Map());
   const locCache = useRef<Map<string, DeliveryAddress>>(new Map());
   const locationObjCache = useRef<Map<string, Location>>(new Map());
+  const resultCache = useRef<EnrichmentCache>(new WeakMap());
   const inFlight = useRef<Set<string>>(new Set());
 
   // Guardamos kitchens en un ref para no meterlo en el dep array:
@@ -133,6 +146,7 @@ export function useEnrichedOrders(
       userCache.current,
       locCache.current,
       locationObjCache.current,
+      resultCache.current,
     );
 
     // Comparación por referencia: si ningún elemento cambió, no actualizamos estado
@@ -232,7 +246,7 @@ export function useEnrichedOrders(
         setEnriched((prev) =>
           setIfChanged(
             prev,
-            applyEnrichment(orders, kitchensRef.current, products, courierCache.current, clientCache.current, userCache.current, locCache.current, locationObjCache.current),
+            applyEnrichment(orders, kitchensRef.current, products, courierCache.current, clientCache.current, userCache.current, locCache.current, locationObjCache.current, resultCache.current),
           ),
         );
       }
