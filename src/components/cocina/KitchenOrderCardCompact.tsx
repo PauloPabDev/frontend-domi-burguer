@@ -23,7 +23,7 @@ const COOK_TRANSITIONS: Partial<Record<OrderStatus, { next: OrderStatus; label: 
  * Vista simple de cocina (pensada para celular): en dos filas lo mínimo para
  * trabajar la orden — número · cliente · tiempo, y debajo los productos con sus
  * complementos y notas, más el comentario si lo hay — con el siguiente paso
- * siempre a la derecha, al alcance del pulgar.
+ * siempre abajo a la derecha, al alcance del pulgar.
  *
  * El estado se lee por el color de toda la card (fondo y borde).
  */
@@ -96,7 +96,7 @@ export const KitchenOrderCardCompact: React.FC<KitchenOrderCardCompactProps> = (
           variant={transition.variant}
           size="md"
           icon={<transition.icon size={18} />}
-          className="shrink-0"
+          className="shrink-0 self-end"
           onConfirm={() => onStatusChange(order.id, order.status, transition.next)}
         />
       )}
