@@ -1,39 +1,20 @@
 "use client";
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@/contexts/AuthContext';
-import { useUserProfile } from '@/hooks/useUserProfile';
+import { useWorkerAccess } from '@/hooks/offline/useWorkerAccess';
 import { SocketProvider } from '@/contexts/SocketContext';
 import { CourierNavbar } from '@/components/courier/CourierNavbar';
 import { DomiciliarioSkeleton } from './DomiciliarioSkeleton';
 
+const COURIER_ROLES = ['courier'];
+
 export default function DomiciliarioLayout({ children }: { children: React.ReactNode }) {
-  const { user, loading: authLoading } = useAuth();
-  const { userProfile, loading: profileLoading } = useUserProfile();
-  const router = useRouter();
+  const access = useWorkerAccess(COURIER_ROLES);
 
-  const loading = authLoading || profileLoading;
-
-  useEffect(() => {
-    if (loading) return;
-    if (!user) {
-      router.replace('/login');
-      return;
-    }
-    const isCourier = userProfile?.roles?.includes('courier');
-    if (userProfile && !isCourier) {
-      router.replace('/');
-    }
-  }, [user, userProfile, loading, router]);
-
-  if (loading) {
+  if (access === 'loading') {
     return <DomiciliarioSkeleton />;
   }
 
-  if (!user || (userProfile && !userProfile.roles?.includes('courier'))) {
-    return null;
-  }
+  if (access === 'denied') return null;
 
   return (
     <SocketProvider role="courier">

@@ -2,6 +2,7 @@ import { WorkerOrder, WorkerKitchen, WorkerUser } from '@/types/worker';
 import { OrderStatus } from '@/types/orders';
 import { PaymentChange } from '@/types/paymentChangeRequest';
 import { getApiUrl } from '@/utils/apiUrl';
+import { HttpError } from '@/utils/httpError';
 
 export interface AdminOrderPayload {
   clientId: string;
@@ -210,7 +211,7 @@ export class WorkerOrderService {
     const response = await fetch(`${this.API_URL}api/v2/kitchens?limit=50`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (!response.ok) throw new Error('Error al obtener cocinas');
+    if (!response.ok) throw new HttpError('Error al obtener cocinas', response.status);
     return response.json();
   }
 

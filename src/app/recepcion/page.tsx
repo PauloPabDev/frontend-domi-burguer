@@ -7,6 +7,8 @@ import { useSocket } from '@/contexts/SocketContext';
 import { useKitchenSelector } from '@/hooks/kitchen/useKitchenSelector';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { useEnrichedOrders } from '@/hooks/useEnrichedOrders';
+import { useSaveBoard } from '@/hooks/offline/useSaveBoard';
+import { BoardStatusBanner, NoSavedOrders } from '@/components/offline/BoardStatusBanner';
 import { useCourierPanel } from '@/contexts/CourierPanelContext';
 import { usePaymentChangeRequest } from '@/hooks/reception/usePaymentChangeRequest';
 import { useOrderSearch } from '@/hooks/recepcion/useOrderSearch';
@@ -47,10 +49,11 @@ const FOCUS_MS = 2500;
 export default function RecepcionPage() {
   const { user } = useAuth();
   const { userProfile } = useUserProfile();
-  const { orders, ordersReady, connectionStatus } = useSocket();
+  const { orders, ordersReady, ordersSource, boardStatus } = useSocket();
   const { kitchens } = useKitchenSelector();
   const { filterCourierIds, clearCourierFilter } = useCourierPanel();
-  const enrichedOrders = useEnrichedOrders(orders, kitchens);
+  const enrichedOrders = useEnrichedOrders(orders, kitchens, ordersSource);
+  useSaveBoard(enrichedOrders);
   const handleRequestPaymentChange = usePaymentChangeRequest();
   // Recepción cobra como siempre (elige el método mientras el pago no esté aprobado y lo
   // aprueba). Las correcciones (método con el pago aprobado, otros estados) las aplica un
@@ -158,8 +161,9 @@ export default function RecepcionPage() {
     observer.observe(el);
     boardObserver.current = observer;
   }, []);
-  // Sin conexión no se deja el skeleton para siempre: se muestra el tablero vacío
-  const loadingOrders = !ordersReady && connectionStatus !== 'DISCONNECTED' && connectionStatus !== 'OFFLINE';
+  // Sin conexión no se deja el skeleton para siempre: salen las órdenes guardadas o el aviso de que no hay
+  const loadingOrders = boardStatus === 'loading';
+  const nothingToShow = !ordersReady && !loadingOrders;
   const collapseEmptyColumns = boardWidth !== null && boardWidth < KANBAN_FULL_WIDTH;
 
   const ordersByStatus = useMemo(
@@ -263,6 +267,8 @@ export default function RecepcionPage() {
           todos los pedidos. El `isolate` de arriba la deja detrás del tablero pero delante del fondo del body. */}
       {searchOpen && <div className="fixed inset-0 -z-10 bg-accent-yellow-20" aria-hidden="true" />}
 
+      <BoardStatusBanner />
+
       {/* En celular, la franja del buscador reemplaza esta fila para dejarles más espacio a los pedidos */}
       <div className={cn('flex items-start gap-2 shrink-0', searchOpen && 'max-md:hidden')}>
         <CourierFilterPanel className="flex-1 min-w-0" />
@@ -315,7 +321,9 @@ export default function RecepcionPage() {
       )}
       {noMatches && <RecepcionSearchEmpty query={query} loadingData={loadingData} onClose={closeSearch} />}
 
-      {compactView ? (
+      {nothingToShow ? (
+        <NoSavedOrders />
+      ) : compactView ? (
         // Vista simple: una sola lista (sin columnas) que aprovecha todo el ancho
         <div className={cn('flex-1 min-h-0', noMatches && 'invisible')}>
           {loadingOrders ? (

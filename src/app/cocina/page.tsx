@@ -5,6 +5,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useSocket } from '@/contexts/SocketContext';
 import { useKitchenSelector } from '@/hooks/kitchen/useKitchenSelector';
 import { useEnrichedOrders } from '@/hooks/useEnrichedOrders';
+import { useSaveBoard } from '@/hooks/offline/useSaveBoard';
+import { BoardStatusBanner, NoSavedOrders } from '@/components/offline/BoardStatusBanner';
 import { KitchenOrderCard } from '@/components/cocina/KitchenOrderCard';
 import { KitchenOrderCardCompact } from '@/components/cocina/KitchenOrderCardCompact';
 import { KitchenSelector } from '@/components/cocina/KitchenSelector';
@@ -35,9 +37,10 @@ function buildProductSummary(orders: WorkerOrder[]) {
 
 export default function CocinaPage() {
   const { user } = useAuth();
-  const { orders, connectionStatus } = useSocket();
+  const { orders, ordersReady, ordersSource, boardStatus } = useSocket();
   const { kitchens, selectedKitchenId, selectKitchen, changeKitchen, loading } = useKitchenSelectorWithSocket();
-  const enrichedOrders = useEnrichedOrders(orders, kitchens);
+  const enrichedOrders = useEnrichedOrders(orders, kitchens, ordersSource);
+  useSaveBoard(enrichedOrders);
   const [sortMode, setSortMode] = useState<SortMode>('time');
 
   // Vista simple (una columna, cards de dos filas): por defecto en celular, y después
@@ -98,13 +101,15 @@ export default function CocinaPage() {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="isolate space-y-3">
+      <BoardStatusBanner />
+
       {/* Barra de control */}
       <div className="flex items-center justify-between gap-3">
-        {connectionStatus === 'CONNECTING' ? (
-          <p className="text-sm text-neutral-black-50 animate-pulse">Conectando...</p>
+        {!ordersReady ? (
+          <p className="text-sm text-neutral-black-50 animate-pulse">{boardStatus === 'loading' && 'Conectando...'}</p>
         ) : (
-          <span className="text-xs text-neutral-black-50">
+          <span className={cn('text-xs', boardStatus === 'live' ? 'text-neutral-black-50' : 'font-semibold text-neutral-black-80')}>
             {activeOrders.length} pedido{activeOrders.length !== 1 ? 's' : ''} activo{activeOrders.length !== 1 ? 's' : ''}
           </span>
         )}
@@ -181,7 +186,9 @@ export default function CocinaPage() {
       )}
 
       {/* Grid de pedidos */}
-      {sortedOrders.length === 0 && connectionStatus === 'CONNECTED' ? (
+      {!ordersReady && boardStatus !== 'loading' ? (
+        <NoSavedOrders />
+      ) : sortedOrders.length === 0 && ordersReady ? (
         <div className="flex flex-col items-center justify-center py-16 gap-3 text-neutral-black-50">
           <ChefHat size={48} className="opacity-30" />
           <p className="text-sm">No hay pedidos activos en tu cocina</p>

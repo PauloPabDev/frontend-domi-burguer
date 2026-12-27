@@ -4,6 +4,8 @@ import { useState, useRef, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSocket } from '@/contexts/SocketContext';
 import { useEnrichedOrders } from '@/hooks/useEnrichedOrders';
+import { useSaveBoard } from '@/hooks/offline/useSaveBoard';
+import { BoardStatusBanner, NoSavedOrders } from '@/components/offline/BoardStatusBanner';
 import { CourierOrderCard } from '@/components/courier/CourierOrderCard';
 import { CourierOrderCardSkeletonSlots } from '@/components/courier/CourierOrderCardSkeleton';
 import { MultiMarkerMap, MapMarker } from '@/components/map/MultiMarkerMap';
@@ -17,8 +19,9 @@ import { track } from '@/utils/analytics';
 
 export default function DomiciliarioPage() {
   const { user } = useAuth();
-  const { orders, connectionStatus, ordersReady } = useSocket();
-  const enrichedOrders = useEnrichedOrders(orders);
+  const { orders, boardStatus, ordersReady, ordersSource } = useSocket();
+  const enrichedOrders = useEnrichedOrders(orders, undefined, ordersSource);
+  useSaveBoard(enrichedOrders);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -89,66 +92,89 @@ export default function DomiciliarioPage() {
 
   const isEmpty = enrichedOrders.length === 0;
   // Con la conexión caída no se deja el skeleton para siempre
-  const showSkeleton = !ordersReady && connectionStatus !== 'DISCONNECTED' && connectionStatus !== 'OFFLINE';
+  const showSkeleton = boardStatus === 'loading';
+
+  // Google Maps no abre sin internet: si la app arranca así, el espacio es para las órdenes. Una vez
+  // cargado se queda, porque cada mapa que se vuelve a crear se cobra aparte.
+  const [mapWanted, setMapWanted] = useState(false);
+  useEffect(() => {
+    if (boardStatus === 'live') setMapWanted(true);
+  }, [boardStatus]);
+  const showMap = mapWanted || boardStatus === 'loading' || boardStatus === 'no-realtime';
 
   if (!viewChecked) return null;
 
   return (
-    <div className="h-full flex flex-col lg:flex-row py-3 gap-3">
-      {/* Map */}
-      <div className="relative rounded-2xl overflow-hidden shadow-sm border border-neutral-black-20 h-[45%] shrink-0 lg:h-full lg:flex-1">
-        <button
-          type="button"
-          onClick={switchToFocus}
-          className="absolute left-2 top-2 z-10 flex min-h-11 items-center gap-1.5 rounded-full bg-white/95 px-3 text-xs font-bold text-neutral-black-80 shadow-md"
-        >
-          <Focus size={16} />
-          Vista enfocada
-        </button>
-        <MultiMarkerMap
-          markers={markers}
-          selectedMarkerId={selectedId ?? undefined}
-          center={selectedCenter}
-          onMarkerClick={(id) => setSelectedId((prev) => (prev === id ? null : id))}
-          minHeight="100%"
-          defaultZoom={13}
-          selectedZoom={16}
-        />
-      </div>
-
-      {/* Orders — carousel on mobile, vertical list on desktop */}
-      <div className="flex-1 min-h-0 flex flex-col lg:w-[360px] lg:flex-none">
-        {ordersReady && isEmpty ? (
-          <div className="flex flex-col items-center justify-center h-full gap-3 text-neutral-black-50">
-            <Bike size={40} className="opacity-30" />
-            <p className="text-sm">No tienes pedidos asignados</p>
-          </div>
-        ) : (
-          <div
-            ref={carouselRef}
-            className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 px-1 h-full items-start lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:snap-none lg:pb-2 lg:px-0 lg:items-stretch"
-            style={{ scrollbarWidth: 'none' }}
+    <div className="isolate h-full flex flex-col py-3 gap-3">
+      <BoardStatusBanner />
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-3">
+        {/* Map */}
+        {!showMap && (
+          <button
+            type="button"
+            onClick={switchToFocus}
+            className="flex min-h-11 shrink-0 items-center gap-1.5 self-start rounded-full bg-white px-3 text-xs font-bold text-neutral-black-80 shadow-sm"
           >
-            {showSkeleton && <CourierOrderCardSkeletonSlots />}
-            {enrichedOrders.map((order) => (
-              <div
-                key={order.id}
-                ref={(el) => {
-                  if (el) cardRefs.current.set(order.id, el);
-                  else cardRefs.current.delete(order.id);
-                }}
-                className="snap-center shrink-0 w-[85vw] max-w-sm lg:w-full lg:max-w-none lg:shrink-0 lg:snap-align-none"
-              >
-                <CourierOrderCard
-                  order={order}
-                  isSelected={selectedId === order.id}
-                  onSelect={() => setSelectedId((prev) => (prev === order.id ? null : order.id))}
-                  onStatusChange={handleStatusChange}
-                />
-              </div>
-            ))}
-          </div>
+            <Focus size={16} />
+            Vista enfocada
+          </button>
         )}
+        {showMap && (<div className="relative rounded-2xl overflow-hidden shadow-sm border border-neutral-black-20 h-[45%] shrink-0 lg:h-full lg:flex-1">
+          <button
+            type="button"
+            onClick={switchToFocus}
+            className="absolute left-2 top-2 z-10 flex min-h-11 items-center gap-1.5 rounded-full bg-white/95 px-3 text-xs font-bold text-neutral-black-80 shadow-md"
+          >
+            <Focus size={16} />
+            Vista enfocada
+          </button>
+          <MultiMarkerMap
+            markers={markers}
+            selectedMarkerId={selectedId ?? undefined}
+            center={selectedCenter}
+            onMarkerClick={(id) => setSelectedId((prev) => (prev === id ? null : id))}
+            minHeight="100%"
+            defaultZoom={13}
+            selectedZoom={16}
+          />
+        </div>)}
+
+        {/* Orders — carousel on mobile, vertical list on desktop */}
+        <div className="flex-1 min-h-0 flex flex-col lg:w-[360px] lg:flex-none">
+          {!ordersReady && !showSkeleton ? (
+            <NoSavedOrders />
+          ) : ordersReady && isEmpty ? (
+            <div className="flex flex-col items-center justify-center h-full gap-3 text-neutral-black-50">
+              <Bike size={40} className="opacity-30" />
+              <p className="text-sm">No tienes pedidos asignados</p>
+            </div>
+          ) : (
+            <div
+              ref={carouselRef}
+              className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 px-1 h-full items-start lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:snap-none lg:pb-2 lg:px-0 lg:items-stretch"
+              style={{ scrollbarWidth: 'none' }}
+            >
+              {showSkeleton && <CourierOrderCardSkeletonSlots />}
+              {enrichedOrders.map((order) => (
+                <div
+                  key={order.id}
+                  ref={(el) => {
+                    if (el) cardRefs.current.set(order.id, el);
+                    else cardRefs.current.delete(order.id);
+                  }}
+                  className="snap-center shrink-0 w-[85vw] max-w-sm lg:w-full lg:max-w-none lg:shrink-0 lg:snap-align-none"
+                >
+                  <CourierOrderCard
+                    order={order}
+                    isSelected={selectedId === order.id}
+                    onSelect={() => setSelectedId((prev) => (prev === order.id ? null : order.id))}
+                    onStatusChange={handleStatusChange}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bike, Map as MapIcon, Undo2 } from 'lucide-react';
+import { Bike, Map as MapIcon, Undo2, WifiOff } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSocket } from '@/contexts/SocketContext';
 import { useEnrichedOrders } from '@/hooks/useEnrichedOrders';
+import { useSaveBoard } from '@/hooks/offline/useSaveBoard';
+import { BoardStatusBanner, NoSavedOrders } from '@/components/offline/BoardStatusBanner';
 import { setCourierView } from '@/hooks/courier/useCourierView';
 import { CourierFocusCard, FOCUS_STATUS_LABEL } from '@/components/courier/CourierFocusCard';
 import { STATUS_TRANSITIONS } from '@/components/courier/CourierOrderCard';
@@ -38,8 +40,10 @@ const without = (map: Record<string, OrderStatus>, id: string) => {
 export default function DomiciliarioEnfoquePage() {
   const { user } = useAuth();
   const router = useRouter();
-  const { orders, connectionStatus, ordersReady } = useSocket();
-  const enrichedOrders = useEnrichedOrders(orders);
+  const { orders, boardStatus, ordersReady, ordersSource } = useSocket();
+  const offline = boardStatus === 'offline';
+  const enrichedOrders = useEnrichedOrders(orders, undefined, ordersSource);
+  useSaveBoard(enrichedOrders);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Estado adelantado de cada orden mientras el servidor confirma (o se puede deshacer)
   const [optimistic, setOptimistic] = useState<Record<string, OrderStatus>>({});
@@ -78,6 +82,19 @@ export default function DomiciliarioEnfoquePage() {
       flush();
     };
   }, [flush]);
+
+  // Se fue el internet con un cambio en espera: se quita, porque ya no se puede enviar. Así la orden
+  // no queda pareciendo entregada en este celular sin que nadie más lo sepa.
+  useEffect(() => {
+    const change = undoableRef.current;
+    if (!offline || !change) return;
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = null;
+    undoableRef.current = null;
+    setUndoable(null);
+    setOptimistic((prev) => without(prev, change.orderId));
+    notify.error('El cambio no se guardó', `Se fue el internet. Marca otra vez el pedido #${change.number} cuando vuelva.`);
+  }, [offline]);
 
   // Cuando el socket ya refleja el cambio (o la orden salió de la lista), se suelta el estado adelantado
   useEffect(() => {
@@ -120,10 +137,8 @@ export default function DomiciliarioEnfoquePage() {
   const actionLabel = transition && (transition.next === 'delivered' && mustCollect
     ? `Entregado · cobré ${formatCOP(selected!.totalPrice)}`
     : transition.label);
-  const showSkeleton = !ordersReady && connectionStatus !== 'DISCONNECTED' && connectionStatus !== 'OFFLINE';
-
-  const online = connectionStatus === 'CONNECTED';
-  const connecting = connectionStatus === 'CONNECTING' || connectionStatus === 'RECONNECTING';
+  const showSkeleton = boardStatus === 'loading';
+  const online = boardStatus === 'live';
 
   const switchToClassic = () => {
     setCourierView('classic');
@@ -132,14 +147,18 @@ export default function DomiciliarioEnfoquePage() {
   };
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-md flex-col gap-2 py-3">
+    <div className="isolate mx-auto flex h-full w-full max-w-md flex-col gap-2 py-3">
+      <BoardStatusBanner />
       <header className="flex items-center justify-between gap-2">
         <h1 className="text-lg font-extrabold text-neutral-black-80">Mis pedidos</h1>
         <div className="flex items-center gap-3">
-          <span className={cn('flex items-center gap-1.5 text-xs font-bold', online ? 'text-green-700' : 'text-amber-700')}>
-            <span className={cn('h-2 w-2 rounded-full', online ? 'bg-green-500' : 'bg-amber-500')} />
-            {online ? 'En línea' : connecting ? 'Conectando…' : 'Sin conexión'}
-          </span>
+          {/* Sin conexión lo dice la franja de arriba */}
+          {(online || showSkeleton) && (
+            <span className={cn('flex items-center gap-1.5 text-xs font-bold', online ? 'text-green-700' : 'text-amber-700')}>
+              <span className={cn('h-2 w-2 rounded-full', online ? 'bg-green-500' : 'bg-amber-500')} />
+              {online ? 'En línea' : 'Conectando…'}
+            </span>
+          )}
           <button
             type="button"
             onClick={switchToClassic}
@@ -185,6 +204,8 @@ export default function DomiciliarioEnfoquePage() {
           </div>
         ) : selected && selectedStatus ? (
           <CourierFocusCard key={selected.id} order={selected} status={selectedStatus} />
+        ) : !ordersReady ? (
+          <NoSavedOrders />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-neutral-black-50">
             <Bike size={44} className="opacity-40" />
@@ -195,7 +216,7 @@ export default function DomiciliarioEnfoquePage() {
       </div>
 
       {(undoable || (selected && transition)) && (
-        <footer className="space-y-2 border-t border-neutral-black-10 bg-white pt-2">
+        <footer className={cn('space-y-2 border-t pt-2', offline ? 'border-slate-400' : 'border-neutral-black-10', online && 'bg-white')}>
           {undoable && (
             <div role="status" className="flex items-center justify-between gap-2 rounded-xl bg-neutral-black-80 py-1.5 pl-3.5 pr-1.5 text-sm font-semibold text-white">
               <span>#{undoable.number} {undoable.next === 'delivered' ? 'entregado' : 'en camino'}</span>
@@ -208,12 +229,14 @@ export default function DomiciliarioEnfoquePage() {
           {selected && transition && (
             <button
               type="button"
+              disabled={offline}
               onClick={() => advance(selected.id, selected.dailyOrderNumber, selectedStatus!, transition.next)}
               className={cn(
-                'min-h-16 w-full rounded-2xl text-lg font-extrabold text-white shadow-sm active:translate-y-px',
-                transition.next === 'delivered' ? 'bg-neutral-black-80' : 'bg-primary-red',
+                'flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl text-lg font-extrabold text-white shadow-sm active:translate-y-px',
+                offline ? 'cursor-not-allowed bg-slate-500 active:translate-y-0' : transition.next === 'delivered' ? 'bg-neutral-black-80' : 'bg-primary-red',
               )}
             >
+              {offline && <WifiOff size={20} aria-hidden="true" />}
               {actionLabel}
             </button>
           )}

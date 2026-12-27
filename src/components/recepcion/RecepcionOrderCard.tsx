@@ -22,6 +22,7 @@ import { MatchedPhone } from './MatchedPhone';
 import { HighlightedText } from '@/components/ui/HighlightedText';
 import { formatTime } from '@/lib/dates';
 import { orderPhone, type OrderMatch } from '@/lib/orderSearch';
+import { useBoardReadOnly } from '@/contexts/BoardReadOnlyContext';
 import { cn } from '@/lib/utils';
 
 const RECEPTION_TRANSITIONS: Partial<Record<OrderStatus, { next: OrderStatus; label: string }>> = {
@@ -92,6 +93,9 @@ export const RecepcionOrderCard = memo(function RecepcionOrderCard({
   readOnly = false,
   match,
 }: RecepcionOrderCardProps) {
+  // Sin internet no se asigna domiciliario ni cocina, ni se cancela, ni se corrige el pago
+  const noInternet = useBoardReadOnly();
+  const locked = readOnly || noInternet;
   const [showOrderMenu, setShowOrderMenu] = useState(false);
   const [showCourierModal, setShowCourierModal] = useState(false);
   const [showKitchenModal, setShowKitchenModal] = useState(false);
@@ -239,7 +243,7 @@ export const RecepcionOrderCard = memo(function RecepcionOrderCard({
               ref={courierButtonRef}
               type="button"
               onClick={() => setShowCourierModal((prev) => !prev)}
-              disabled={readOnly}
+              disabled={locked}
               title={order.courier?.name ?? 'Asignar domiciliario'}
               aria-label={order.courier?.name ?? 'Asignar domiciliario'}
               className={cn(
@@ -425,7 +429,7 @@ export const RecepcionOrderCard = memo(function RecepcionOrderCard({
               ref={courierButtonRef}
               type="button"
               onClick={() => setShowCourierModal((prev) => !prev)}
-            disabled={readOnly}
+            disabled={locked}
               className={cn(
                 'w-full flex items-center gap-1.5 text-xs rounded-lg border px-2 py-1.5 bg-white transition-colors hover:text-primary-red',
                 order.courier
@@ -470,15 +474,15 @@ export const RecepcionOrderCard = memo(function RecepcionOrderCard({
           order={order}
           onClose={() => setShowOrderMenu(false)}
           // En solo lectura el menú queda con línea de tiempo y copiar ID
-          onOpenKitchenModal={readOnly ? undefined : () => setShowKitchenModal(true)}
-          onDelete={readOnly ? undefined : () => onDelete(order.id)}
-          paymentChangeMode={readOnly ? undefined : paymentChangeMode}
+          onOpenKitchenModal={locked ? undefined : () => setShowKitchenModal(true)}
+          onDelete={locked ? undefined : () => onDelete(order.id)}
+          paymentChangeMode={locked ? undefined : paymentChangeMode}
           onOpenPaymentChange={() => setShowPaymentModal(true)}
           detailHref={`/recepcion/orden/${order.id}`}
         />
       )}
 
-      {showPaymentModal && paymentChangeMode && (
+      {showPaymentModal && !noInternet && paymentChangeMode && (
         <PaymentChangeModal
           order={order}
           mode={paymentChangeMode}
@@ -487,7 +491,7 @@ export const RecepcionOrderCard = memo(function RecepcionOrderCard({
         />
       )}
 
-      {showCourierModal && (
+      {showCourierModal && !noInternet && (
         <AssignCourierPopover
           anchorRef={courierButtonRef}
           currentCourierId={order.courierId}
@@ -496,7 +500,7 @@ export const RecepcionOrderCard = memo(function RecepcionOrderCard({
         />
       )}
 
-      {showKitchenModal && (
+      {showKitchenModal && !noInternet && (
         <AssignKitchenModal
           kitchens={kitchens}
           currentKitchenId={order.kitchenId}

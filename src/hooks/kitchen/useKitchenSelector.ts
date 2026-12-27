@@ -6,11 +6,15 @@ import { useUserProfile } from '@/hooks/useUserProfile';
 import { WorkerKitchen } from '@/types/worker';
 import { WorkerOrderService } from '@/services/workerOrderService';
 import { isKitchenActive } from '@/utils/kitchenActive';
+import { isAccessDenied, isNetworkError } from '@/utils/httpError';
+import { useRetryTick } from '@/hooks/offline/useRetryTick';
+import { loadWorker, saveWorker } from '@/lib/offlineStore';
+import { networkOrSaved } from '@/lib/networkOrSaved';
 
 const STORAGE_KEY = 'domi_kitchen_id';
 
 export const useKitchenSelector = () => {
-  const { user } = useAuth();
+  const { user, savedUid } = useAuth();
   const { userProfile, loading: profileLoading } = useUserProfile();
   const [allKitchens, setAllKitchens] = useState<WorkerKitchen[]>([]);
   const [selectedKitchenId, setSelectedKitchenId] = useState<string | null>(() => {
@@ -19,21 +23,44 @@ export const useKitchenSelector = () => {
   });
   const [kitchensLoading, setKitchensLoading] = useState(true);
 
+  // De dónde salió la lista: sin internet se usa la guardada en el equipo, y si no hay, ninguna
+  const [source, setSource] = useState<'none' | 'network' | 'saved'>('none');
+  const [offline, setOffline] = useState(false);
+  const retryTick = useRetryTick(offline);
+
   useEffect(() => {
+    let cancelled = false;
+    const accept = (list: WorkerKitchen[], from: 'network' | 'saved') => {
+      if (cancelled) return;
+      setAllKitchens(list);
+      setSource(from);
+      setOffline(from === 'saved');
+      setKitchensLoading(false);
+      if (from === 'network' && user) void saveWorker(user.uid, { kitchens: list });
+    };
+
     const fetchKitchens = async () => {
-      if (!user) return;
+      if (!user) {
+        const saved = savedUid ? (await loadWorker(savedUid))?.kitchens : null;
+        if (saved) accept(saved, 'saved');
+        return;
+      }
       try {
-        const token = await user.getIdToken();
-        const { body } = await WorkerOrderService.getKitchensList(token);
-        setAllKitchens(body ?? []);
-      } catch {
-        setAllKitchens([]);
-      } finally {
+        await networkOrSaved<WorkerKitchen[]>({
+          network: async () => (await WorkerOrderService.getKitchensList(await user.getIdToken())).body ?? [],
+          saved: async () => (await loadWorker(user.uid))?.kitchens,
+          isDenied: isAccessDenied,
+          onValue: accept,
+        });
+      } catch (error) {
+        if (cancelled) return;
+        setOffline(isNetworkError(error));
         setKitchensLoading(false);
       }
     };
     fetchKitchens();
-  }, [user]);
+    return () => { cancelled = true; };
+  }, [user, savedUid, retryTick]);
 
   const isAdmin = userProfile?.roles?.includes('admin') ?? false;
 
@@ -61,14 +88,15 @@ export const useKitchenSelector = () => {
   // está entre las cocinas permitidas o fue desactivada, se limpia la selección.
   // Con una sola cocina activa, se selecciona sola; con varias, el usuario debe elegir.
   useEffect(() => {
-    if (loading) return;
+    // Sin la lista o el perfil (no hubo internet) no se sabe si la cocina sigue siendo válida: se conserva
+    if (loading || source === 'none' || !userProfile) return;
     const active = kitchens.filter(isKitchenActive);
     if (selectedKitchenId && !active.some((k) => k.id === selectedKitchenId)) {
       selectKitchen(active.length === 1 ? active[0].id : null);
     } else if (!selectedKitchenId && active.length === 1) {
       selectKitchen(active[0].id);
     }
-  }, [loading, kitchens, selectedKitchenId, selectKitchen]);
+  }, [loading, source, userProfile, kitchens, selectedKitchenId, selectKitchen]);
 
   const selectedKitchen = kitchens.find((k) => k.id === selectedKitchenId) ?? null;
 

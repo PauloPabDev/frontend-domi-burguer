@@ -52,23 +52,30 @@ function applyEnrichment(
   userCache: Map<string, UserInfo>,
   locCache: Map<string, DeliveryAddress>,
   locationObjCache: Map<string, Location>,
+  savedOrders: Map<string, WorkerOrder>,
   resultCache: EnrichmentCache,
 ): WorkerOrder[] {
   return orders.map((order) => {
     console.log("name order productos ", order.orderItems.map(item => item.name).join(', '));
+    // Al volver el internet, los datos guardados se siguen viendo mientras la API manda los de ahora
+    const saved = savedOrders.get(order.id);
+    const samePlace = saved?.locationId === order.locationId ? saved : undefined;
     const kitchen =
       order.kitchen ??
       (order.kitchenId ? kitchens.find((k) => k.id === order.kitchenId) ?? undefined : undefined);
     const courier =
-      order.courier ?? (order.courierId ? courierCache.get(order.courierId) : undefined);
+      order.courier ?? (order.courierId ? courierCache.get(order.courierId) : undefined)
+      ?? (saved?.courierId === order.courierId ? saved?.courier : undefined);
     const client =
-      order.client ?? (order.clientId ? clientCache.get(order.clientId) : undefined);
+      order.client ?? (order.clientId ? clientCache.get(order.clientId) : undefined)
+      ?? (saved?.clientId === order.clientId ? saved?.client : undefined);
     const user =
-      order.user ?? (order.userId ? userCache.get(order.userId) : undefined);
+      order.user ?? (order.userId ? userCache.get(order.userId) : undefined)
+      ?? (saved?.userId === order.userId ? saved?.user : undefined);
     const deliveryAddress =
-      order.deliveryAddress ?? (order.locationId ? locCache.get(order.locationId) : undefined);
+      order.deliveryAddress ?? (order.locationId ? locCache.get(order.locationId) : undefined) ?? samePlace?.deliveryAddress;
     const location =
-      order.location ?? (order.locationId ? locationObjCache.get(order.locationId) : undefined);
+      order.location ?? (order.locationId ? locationObjCache.get(order.locationId) : undefined) ?? samePlace?.location;
 
     // Sin esto, cada evento del socket creaba de nuevo TODAS las órdenes y se repintaban todas las cards
     const inputs = [kitchen, courier, client, user, deliveryAddress, location, productMap];
@@ -117,6 +124,8 @@ function setIfChanged(
 export function useEnrichedOrders(
   orders: WorkerOrder[],
   kitchens: WorkerKitchen[] = [],
+  /** 'saved' si las órdenes salieron del equipo y no del servidor */
+  boardSource: 'server' | 'saved' = 'server',
 ): WorkerOrder[] {
   const { user } = useAuth();
   const { products } = useProducts();
@@ -129,6 +138,8 @@ export function useEnrichedOrders(
   const locationObjCache = useRef<Map<string, Location>>(new Map());
   const resultCache = useRef<EnrichmentCache>(new WeakMap());
   const inFlight = useRef<Set<string>>(new Set());
+  // Órdenes que se mostraron desde el equipo, sin internet: traen los datos ya completos
+  const savedOrders = useRef<Map<string, WorkerOrder>>(new Map());
 
   // Guardamos kitchens en un ref para no meterlo en el dep array:
   // el valor por defecto `[]` crea una nueva referencia en cada render,
@@ -136,21 +147,35 @@ export function useEnrichedOrders(
   const kitchensRef = useRef<WorkerKitchen[]>(kitchens);
   kitchensRef.current = kitchens;
 
+  // Lo último que llegó: los datos pueden contestar cuando ya hay otras órdenes u otro catálogo
+  const latest = useRef({ orders, products });
+  latest.current = { orders, products };
+  const mounted = useRef(true);
   useEffect(() => {
-    const syncResult = applyEnrichment(
-      orders,
-      kitchensRef.current,
-      products,
-      courierCache.current,
-      clientCache.current,
-      userCache.current,
-      locCache.current,
-      locationObjCache.current,
-      resultCache.current,
-    );
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
+  useEffect(() => {
     // Comparación por referencia: si ningún elemento cambió, no actualizamos estado
-    setEnriched((prev) => setIfChanged(prev, syncResult));
+    const refresh = () => {
+      const next = applyEnrichment(
+        latest.current.orders,
+        kitchensRef.current,
+        latest.current.products,
+        courierCache.current,
+        clientCache.current,
+        userCache.current,
+        locCache.current,
+        locationObjCache.current,
+        savedOrders.current,
+        resultCache.current,
+      );
+      setEnriched((prev) => setIfChanged(prev, next));
+    };
+
+    if (boardSource === 'saved') savedOrders.current = new Map(orders.map((o) => [o.id, o]));
+    refresh();
 
     if (!user) return;
 
@@ -159,7 +184,7 @@ export function useEnrichedOrders(
     const missingUsers = new Set<string>();
     const missingLocations = new Set<string>();
 
-    for (const order of syncResult) {
+    for (const order of orders) {
       if (order.courierId && !order.courier && !courierCache.current.has(order.courierId) && !inFlight.current.has(`courier:${order.courierId}`)) {
         missingCouriers.add(order.courierId);
       }
@@ -176,10 +201,13 @@ export function useEnrichedOrders(
 
     if (missingCouriers.size === 0 && missingClients.size === 0 && missingUsers.size === 0 && missingLocations.size === 0) return;
 
-    let cancelled = false;
-
     const fetchAll = async () => {
-      const token = await user.getIdToken();
+      let token: string;
+      try {
+        token = await user.getIdToken();
+      } catch {
+        return; // sin internet: se vuelven a pedir cuando lleguen las órdenes
+      }
       const promises: Promise<void>[] = [];
 
       for (const id of missingCouriers) {
@@ -242,20 +270,12 @@ export function useEnrichedOrders(
 
       await Promise.allSettled(promises);
 
-      if (!cancelled) {
-        setEnriched((prev) =>
-          setIfChanged(
-            prev,
-            applyEnrichment(orders, kitchensRef.current, products, courierCache.current, clientCache.current, userCache.current, locCache.current, locationObjCache.current, resultCache.current),
-          ),
-        );
-      }
+      // Aunque entretanto haya llegado otra orden: ese otro pase no volvió a pedir estos datos
+      if (mounted.current) refresh();
     };
 
     fetchAll();
-
-    return () => { cancelled = true; };
-  }, [orders, user, products]); // kitchens se lee via kitchensRef para evitar el loop
+  }, [orders, user, products, boardSource]); // kitchens se lee via kitchensRef para evitar el loop
 
   return enriched;
 }

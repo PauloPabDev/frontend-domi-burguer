@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, WifiOff, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useBoardReadOnly } from '@/contexts/BoardReadOnlyContext';
 import { cn } from '@/lib/utils';
 
 interface OrderActionButtonsProps {
@@ -36,6 +37,7 @@ export function OrderActionButtons({
   icon,
 }: OrderActionButtonsProps) {
   const [confirming, setConfirming] = useState(false);
+  const readOnly = useBoardReadOnly();
   const [loading, setLoading] = useState(false);
 
   const stop = (e: React.MouseEvent) => { if (stopPropagation) e.stopPropagation(); };
@@ -55,6 +57,25 @@ export function OrderActionButtons({
       setLoading(false);
     }
   };
+
+  // Sin internet el cambio no se puede enviar: el botón se apaga (también si ya estaba por confirmar)
+  if (readOnly && !loading) {
+    return (
+      <Button
+        disabled
+        size={icon ? (size === 'md' ? 'icon' : 'icon-sm') : size}
+        variant={variant}
+        fullWidth={!icon && fullWidth}
+        leftIcon={icon ? undefined : <WifiOff size={14} />}
+        title={`${label}: necesita internet`}
+        aria-label={`${label}: necesita internet`}
+        className={cn(icon ? 'rounded-full' : buttonClassName, className)}
+        onClick={stop}
+      >
+        {icon ? <WifiOff size={16} /> : label}
+      </Button>
+    );
+  }
 
   if (icon) {
     // md: 40px, objetivo táctil cómodo para la vista de celular

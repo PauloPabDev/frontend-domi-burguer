@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
-import { useAuth } from '@/contexts/AuthContext';
-import { useUserProfile } from '@/hooks/useUserProfile';
+import { usePathname } from 'next/navigation';
+import { useWorkerAccess } from '@/hooks/offline/useWorkerAccess';
 import { SocketProvider } from '@/contexts/SocketContext';
 import { KitchenNavbar } from '@/components/cocina/KitchenNavbar';
 import { useKitchenSelector } from '@/hooks/kitchen/useKitchenSelector';
 import { cn } from '@/lib/utils';
+
+const COOK_ROLES = ['cook', 'admin'];
 
 function KitchenLayoutInner({ children }: { children: React.ReactNode }) {
   const { kitchens, selectedKitchenId, selectedKitchen, selectKitchen } = useKitchenSelector();
@@ -29,20 +29,9 @@ function KitchenLayoutInner({ children }: { children: React.ReactNode }) {
 }
 
 export default function CocinaLayout({ children }: { children: React.ReactNode }) {
-  const { user, loading: authLoading } = useAuth();
-  const { userProfile, loading: profileLoading } = useUserProfile();
-  const router = useRouter();
+  const access = useWorkerAccess(COOK_ROLES);
 
-  const loading = authLoading || profileLoading;
-
-  useEffect(() => {
-    if (loading) return;
-    if (!user) { router.replace('/login'); return; }
-    const isCook = userProfile?.roles?.includes('cook') || userProfile?.roles?.includes('admin');
-    if (userProfile && !isCook) router.replace('/');
-  }, [user, userProfile, loading, router]);
-
-  if (loading) {
+  if (access === 'loading') {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="w-8 h-8 border-4 border-primary-red border-t-transparent rounded-full animate-spin" />
@@ -50,8 +39,7 @@ export default function CocinaLayout({ children }: { children: React.ReactNode }
     );
   }
 
-  const isCook = userProfile?.roles?.includes('cook') || userProfile?.roles?.includes('admin');
-  if (!user || (userProfile && !isCook)) return null;
+  if (access === 'denied') return null;
 
   return <KitchenLayoutInner>{children}</KitchenLayoutInner>;
 }

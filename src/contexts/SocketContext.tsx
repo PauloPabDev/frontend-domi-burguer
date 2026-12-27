@@ -26,15 +26,31 @@ import {
   playAlertNotification,
 } from '@/utils/notificationSound';
 import { getSocketUrl, SOCKET_OPTIONS } from '@/utils/socketConfig';
+import { useBoardStatus } from '@/hooks/offline/useBoardStatus';
+import { BoardReadOnlyProvider } from '@/contexts/BoardReadOnlyContext';
+import type { BoardStatus } from '@/lib/boardStatus';
+import { isBoardRole } from '@/lib/offlineBoard';
+import { loadBoard, type BoardOwner } from '@/lib/offlineStore';
 
 // Tiempo máximo esperando la respuesta (ack) del servidor a una solicitud
 const ACK_TIMEOUT_MS = 10_000;
 
+// Si no se pudo renovar el token al reconectar, cada cuánto se reintenta entrar
+const LOGIN_RETRY_MS = 5_000;
+
 interface SocketContextType {
   orders: WorkerOrder[];
-  /** true cuando ya llegó la primera lista de pedidos (distingue "cargando" de "sin pedidos") */
+  /** true cuando ya hay lista de pedidos, del servidor o guardada (distingue "cargando" de "sin pedidos") */
   ordersReady: boolean;
   connectionStatus: ConnectionStatus;
+  /** Qué tan al día están las órdenes que se ven */
+  boardStatus: BoardStatus;
+  /** Última vez (ms) que las órdenes estuvieron al día. Solo importa cuando boardStatus no es 'live'. */
+  lastSyncAt: number | null;
+  /** 'saved': las órdenes en pantalla salieron de este equipo, no del servidor */
+  ordersSource: 'server' | 'saved';
+  /** De quién son las órdenes en pantalla y a qué hora estaban al día; null si no vienen del servidor */
+  getSaveTarget: () => { owner: BoardOwner; syncedAt: number } | null;
   reconnect: () => void;
   changeKitchen: (kitchenId: string | null) => void;
   /** Ubicación en vivo de domiciliarios (Traccar). Solo se llena para recepción/admin. */
@@ -77,7 +93,8 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({
   role,
   kitchenId: initialKitchenId = null,
 }) => {
-  const { user } = useAuth();
+  const { user, savedUid } = useAuth();
+  const uid = user?.uid ?? savedUid;
   const pathname = usePathname();
   const socketRef = useRef<Socket | null>(null);
   const initialized = useRef(false);
@@ -98,13 +115,50 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({
   const orderIdsRef = useRef<Set<string>>(new Set());
   const courierAssignedIdsRef = useRef<Set<string>>(new Set());
 
+  // El socket vive más que cada render: siempre entra con la sesión actual, aunque al abrir la
+  // página sin señal todavía no se supiera cuál era.
+  const userRef = useRef(user);
+  userRef.current = user;
+
+  // `live`: el servidor ya mandó las órdenes de esta conexión. Estar conectado no basta.
+  const [live, setLive] = useState(false);
+  const [ordersSource, setOrdersSource] = useState<'server' | 'saved'>('server');
+  const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
+  const lastSeenRef = useRef(0);
+  const liveOwnerRef = useRef<BoardOwner | null>(null);
+
+  const [savedKitchenId, setSavedKitchenId] = useState(initialKitchenId);
+
+  const loseLive = useCallback(() => {
+    setLive(false);
+    if (lastSeenRef.current) setLastSyncAt(lastSeenRef.current);
+  }, []);
+
+  const getSaveTarget = useCallback(
+    () => (liveOwnerRef.current ? { owner: liveOwnerRef.current, syncedAt: lastSeenRef.current } : null),
+    [],
+  );
+
   const sortOrders = useCallback((list: WorkerOrder[]) => {
     return [...list].sort((a, b) => a.dailyOrderNumber - b.dailyOrderNumber);
   }, []);
 
+  const loginRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const emitLoginRef = useRef<(overrideKitchenId?: string | null) => void>(() => {});
+
   const emitLogin = useCallback(async (overrideKitchenId?: string | null) => {
-    if (!socketRef.current?.connected || !user) return;
-    const token = await user.getIdToken();
+    const currentUser = userRef.current;
+    if (!socketRef.current?.connected || !currentUser) return;
+    let token: string;
+    try {
+      token = await currentUser.getIdToken();
+    } catch {
+      // El socket conectó, pero Firebase aún no responde
+      if (loginRetryRef.current) clearTimeout(loginRetryRef.current);
+      loginRetryRef.current = setTimeout(() => emitLoginRef.current(overrideKitchenId), LOGIN_RETRY_MS);
+      return;
+    }
+    if (!socketRef.current?.connected) return;
     const kId = overrideKitchenId !== undefined ? overrideKitchenId : kitchenIdRef.current;
     // Recepción sin cocina elegida: el servidor rechazaría el login y cerraría el socket, y
     // las solicitudes (que traen su propio token) se quedarían sin conexión. Se omite hasta elegir cocina.
@@ -114,7 +168,10 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({
     setPaymentRequests([]);
     setPointsRequests([]);
     socketRef.current.emit('login', { token, role, kitchenId: kId, page: pathnameRef.current });
-  }, [user, role]);
+  }, [role]);
+  useEffect(() => {
+    emitLoginRef.current = emitLogin;
+  }, [emitLogin]);
 
   // Emite con el token del usuario y espera la respuesta { ok, data } | { ok: false, error }
   const emitWithAck = useCallback(async <T,>(event: string, payload: Record<string, unknown>): Promise<T> => {
@@ -162,13 +219,24 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({
   );
 
   const reconnect = useCallback(() => {
-    if (socketRef.current && !socketRef.current.connected) {
-      socketRef.current.connect();
-    }
-  }, []);
+    if (!socketRef.current) return;
+    if (socketRef.current.connected) emitLogin();
+    else socketRef.current.connect();
+  }, [emitLogin]);
+
+  const liveRef = useRef(live);
+  liveRef.current = live;
 
   const changeKitchen = useCallback((id: string | null) => {
     kitchenIdRef.current = id;
+    // Sin conexión, las órdenes en pantalla son de la otra cocina: se cambian por las guardadas de esta
+    if (!liveRef.current) {
+      liveOwnerRef.current = null;
+      setOrders([]);
+      setOrdersReady(false);
+      setLastSyncAt(null);
+      setSavedKitchenId(id);
+    }
     emitLogin(id);
   }, [emitLogin]);
 
@@ -185,7 +253,13 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({
       emitLogin();
     });
 
+    // Cualquier cosa que mande el servidor (también su latido, cada 25 s) confirma que se está al día
+    const seen = () => { lastSeenRef.current = Date.now(); };
+    socketRef.current.onAny(seen);
+    socketRef.current.io?.on('ping', seen);
+
     socketRef.current.on('disconnect', (reason) => {
+      loseLive();
       if (reason === 'io client disconnect') {
         setConnectionStatus('DISCONNECTED');
       } else {
@@ -212,6 +286,12 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({
       courierAssignedIdsRef.current = new Set(normalized.filter((o) => o.courierId).map((o) => o.id));
       setOrders(sortOrders(normalized));
       setOrdersReady(true);
+      setOrdersSource('server');
+      setLive(true);
+      liveOwnerRef.current =
+        userRef.current && isBoardRole(role)
+          ? { uid: userRef.current.uid, role, kitchenId: kitchenIdRef.current }
+          : null;
     });
 
     // Ubicación en vivo de domiciliarios (Traccar) — solo llega para recepción/admin
@@ -409,6 +489,8 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({
     });
 
     return () => {
+      if (loginRetryRef.current) clearTimeout(loginRetryRef.current);
+      socketRef.current?.offAny();
       socketRef.current?.removeAllListeners();
       socketRef.current?.io?.removeAllListeners();
       socketRef.current?.disconnect();
@@ -444,9 +526,17 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({
       setConnectionStatus('OFFLINE');
     }
 
-    const handleOffline = () => setConnectionStatus('OFFLINE');
+    const handleOffline = () => {
+      setConnectionStatus('OFFLINE');
+      loseLive();
+    };
     const handleOnline = () => {
-      if (socketRef.current && !socketRef.current.connected) {
+      if (!socketRef.current) return;
+      if (socketRef.current.connected) {
+        // El corte fue tan corto que el socket no se enteró: se piden las órdenes de nuevo por si algo cambió
+        setConnectionStatus('CONNECTED');
+        emitLoginRef.current();
+      } else {
         socketRef.current.connect();
       }
     };
@@ -457,14 +547,46 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
     };
-  }, []);
+  }, [loseLive]);
+
+  const status = useBoardStatus({
+    live,
+    hasOrders: ordersReady,
+    socketConnected: connectionStatus === 'CONNECTED',
+  });
+
+  // Conectado y sin nada que mostrar todavía: sigue siendo «cargando»
+  const boardStatus = status === 'syncing' && !ordersReady ? 'loading' : status;
+
+  // Sin órdenes del servidor (no hay conexión, o van demorando): se muestran las últimas que quedaron
+  // guardadas en este equipo. Si llegan pronto no se tocan, para no pintar un instante órdenes viejas.
+  const needsSaved = !ordersReady && status !== 'loading' && status !== 'live';
+  useEffect(() => {
+    if (!needsSaved || !uid || !isBoardRole(role)) return;
+    let cancelled = false;
+    void loadBoard({ uid, role, kitchenId: savedKitchenId }).then((board) => {
+      if (cancelled || !board) return;
+      orderIdsRef.current = new Set(board.orders.map((o) => o.id));
+      courierAssignedIdsRef.current = new Set(board.orders.filter((o) => o.courierId).map((o) => o.id));
+      setOrders(sortOrders(board.orders));
+      setLastSyncAt(board.syncedAt);
+      setOrdersSource('saved');
+      setOrdersReady(true);
+    });
+    return () => { cancelled = true; };
+  }, [needsSaved, uid, role, savedKitchenId, sortOrders]);
 
   return (
+    <BoardReadOnlyProvider value={boardStatus === 'offline'}>
     <SocketContext.Provider
       value={{
         orders,
         ordersReady,
         connectionStatus,
+        boardStatus,
+        lastSyncAt,
+        ordersSource,
+        getSaveTarget,
         reconnect,
         changeKitchen,
         courierLocations,
@@ -478,5 +600,6 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({
     >
       {children}
     </SocketContext.Provider>
+    </BoardReadOnlyProvider>
   );
 };

@@ -6,6 +6,8 @@ import { auth } from '@/lib/firebase';
 import { AuthService, AuthError } from '@/services/authService';
 import { NotificationService } from '@/services/notificationService';
 import { writeCachedAccount } from '@/utils/cachedAccount';
+import { claimOfflineData, readSavedMark } from '@/lib/offlineStore';
+import { SAVED_AFTER_MS } from '@/lib/networkOrSaved';
 
 /**
  * Interface que define los datos y métodos disponibles en el contexto de autenticación
@@ -14,6 +16,12 @@ interface AuthContextType {
     // Datos del usuario
     user: User | null;
     loading: boolean;
+    /**
+     * Con señal mala, Firebase puede tardar 30 s en confirmar la sesión que ya estaba abierta. Pasados
+     * unos segundos, aquí queda el usuario de las órdenes guardadas en este equipo (se borran al cerrar
+     * sesión), solo para poder verlas mientras tanto. null en cualquier otro caso.
+     */
+    savedUid: string | null;
 
     // Métodos de autenticación con correo/contraseña
     signIn: (email: string, password: string) => Promise<User>;
@@ -64,17 +72,27 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     // Estado del usuario y carga
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
+    const [savedUid, setSavedUid] = useState<string | null>(null);
     const [error, setError] = useState<AuthError | null>(null);
 
     // Escuchar cambios en el estado de autenticación
     useEffect(() => {
+        const slowTimer = setTimeout(() => setSavedUid(readSavedMark()?.uid ?? null), SAVED_AFTER_MS);
+
         const unsubscribe = onAuthStateChanged(auth, (user: User | null) => {
+            clearTimeout(slowTimer);
             setUser(user);
+            setSavedUid(null);
             setLoading(false);
+            // Sin sesión, o con otra persona, las órdenes guardadas en este equipo se borran
+            void claimOfflineData(user?.uid ?? null);
             writeCachedAccount(user ? { displayName: user.displayName, photoURL: user.photoURL } : null);
         });
 
-        return () => unsubscribe();
+        return () => {
+            clearTimeout(slowTimer);
+            unsubscribe();
+        };
     }, []);
 
     // Limpiar error
@@ -226,6 +244,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     const value: AuthContextType = {
         user,
         loading,
+        savedUid,
         signIn,
         signUp,
         logout,
