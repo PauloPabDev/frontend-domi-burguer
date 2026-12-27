@@ -32,10 +32,12 @@ export const KitchenOrderCard: React.FC<KitchenOrderCardProps> = ({ order, onSta
   const cardColor = cardOriginColorMap[getClientOriginKey(isUser, order?.origin)];
 
   return (
-    // El estado se lee por el color del borde (los 4 lados); el fondo sigue indicando el origen del cliente
+    // El estado se lee por el color del borde (los 4 lados); el fondo sigue indicando el origen del cliente.
+    // La card llena el alto de su fila y el pedido absorbe lo que sobra: la acción queda siempre abajo,
+    // a la misma altura en todas las cards de la fila.
     <div
       className={cn(
-        'rounded-3xl border-[3px] shadow-sm overflow-hidden',
+        'h-full flex flex-col rounded-3xl border-[3px] shadow-sm overflow-hidden',
         cardColor ?? 'bg-white'
       )}
       style={{ borderColor: statusConfig?.hex }}
@@ -66,7 +68,7 @@ export const KitchenOrderCard: React.FC<KitchenOrderCardProps> = ({ order, onSta
       </div>
 
       {/* 2. Pedido (sin precios), tamaño grande para leer de lejos */}
-      <div className={SECTION}>
+      <div className={cn(SECTION, 'flex-1')}>
         <OrderItemsCompactList items={order.orderItems} size="lg" />
       </div>
 
