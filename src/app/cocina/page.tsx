@@ -5,7 +5,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useSocket } from '@/contexts/SocketContext';
 import { useKitchenSelector } from '@/hooks/kitchen/useKitchenSelector';
 import { useEnrichedOrders } from '@/hooks/useEnrichedOrders';
-import { useSaveBoard } from '@/hooks/offline/useSaveBoard';
 import { BoardStatusBanner, NoSavedOrders } from '@/components/offline/BoardStatusBanner';
 import { KitchenOrderCard } from '@/components/cocina/KitchenOrderCard';
 import { KitchenOrderCardCompact } from '@/components/cocina/KitchenOrderCardCompact';
@@ -37,10 +36,9 @@ function buildProductSummary(orders: WorkerOrder[]) {
 
 export default function CocinaPage() {
   const { user } = useAuth();
-  const { orders, ordersReady, ordersSource, boardStatus } = useSocket();
+  const { orders, ordersReady, ordersSource, keepDetails, boardStatus } = useSocket();
   const { kitchens, selectedKitchenId, selectKitchen, changeKitchen, loading } = useKitchenSelectorWithSocket();
-  const enrichedOrders = useEnrichedOrders(orders, kitchens, ordersSource);
-  useSaveBoard(enrichedOrders);
+  const enrichedOrders = useEnrichedOrders(orders, kitchens, ordersSource, keepDetails);
   const [sortMode, setSortMode] = useState<SortMode>('time');
 
   // Vista simple (una columna, cards de dos filas): por defecto en celular, y después

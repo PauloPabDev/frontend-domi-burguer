@@ -5,11 +5,14 @@ import { useCourierHistory } from '@/hooks/courier/useCourierHistory';
 import { useEnrichedOrders } from '@/hooks/useEnrichedOrders';
 import { HistoryStatsCard } from '@/components/courier/HistoryStatsCard';
 import { HistoryOrderCard } from '@/components/courier/HistoryOrderCard';
+import { HistoryStatusBanner } from '@/components/offline/BoardStatusBanner';
+import { useSocket } from '@/contexts/SocketContext';
 import { Button } from '@/components/ui/button';
 
 export default function HistorialPage() {
-  const { orders: rawOrders, stats, loading, error, refetch } = useCourierHistory();
-  const orders = useEnrichedOrders(rawOrders);
+  const { keepDetails } = useSocket();
+  const { orders: rawOrders, stats, day, isToday, source, syncedAt, loading, error, refetch } = useCourierHistory();
+  const orders = useEnrichedOrders(rawOrders, undefined, source ?? undefined, keepDetails);
 
   if (loading) {
     return (
@@ -22,8 +25,9 @@ export default function HistorialPage() {
 
   if (error) {
     return (
-      <div className="h-full flex flex-col items-center justify-center gap-4 text-neutral-black-50">
-        <p className="text-sm text-red-500">{error}</p>
+      <div className="isolate h-full flex flex-col items-center justify-center gap-4 text-neutral-black-50">
+        <HistoryStatusBanner source={source} syncedAt={syncedAt} onRetry={refetch} />
+        <p className="text-sm text-center text-red-500">{error}</p>
         <Button variant="outline" size="sm" onClick={refetch} leftIcon={<RefreshCw size={14} />}>
           Reintentar
         </Button>
@@ -32,9 +36,11 @@ export default function HistorialPage() {
   }
 
   return (
-    <div className="h-full overflow-y-auto py-4 space-y-5 pb-8">
+    <div className="isolate h-full overflow-y-auto py-4 space-y-5 pb-8">
+      <HistoryStatusBanner source={source} syncedAt={syncedAt} onRetry={refetch} />
+
       {/* Estadísticas del día */}
-      <HistoryStatsCard stats={stats} />
+      <HistoryStatsCard stats={stats} day={day} />
 
       {/* Lista de pedidos */}
       <div>
@@ -59,7 +65,7 @@ export default function HistorialPage() {
         {orders.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 gap-3 text-neutral-black-50 border border-neutral-black-20 rounded-2xl">
             <PackageCheck size={40} className="opacity-30" />
-            <p className="text-sm">No tienes entregas registradas hoy</p>
+            <p className="text-sm">No tienes entregas registradas {isToday ? 'hoy' : 'ese día'}</p>
           </div>
         ) : (
           <div className="space-y-3">

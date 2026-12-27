@@ -1,19 +1,22 @@
 "use client";
 
-import { useState, useCallback, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, ChefHat, History, RefreshCw, Search, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useContabilidad } from '@/hooks/reception/useContabilidad';
+import { useSocket } from '@/contexts/SocketContext';
+import { useHistory } from '@/hooks/offline/useHistory';
+import { HistoryStatusBanner } from '@/components/offline/BoardStatusBanner';
 import { useKitchenSelector } from '@/hooks/kitchen/useKitchenSelector';
 import { useEnrichedOrders } from '@/hooks/useEnrichedOrders';
 import { isKitchenActive } from '@/utils/kitchenActive';
 import { WorkerOrder } from '@/types/worker';
 import { RecepcionOrderDetailModal } from '@/components/recepcion/RecepcionOrderDetailModal';
 import {
-  FROM_OPTIONS, TO_OPTIONS, formatJornada, formatRange, inHours, isMadrugada, jornadaEnd, jornadaOf,
-  jornadaStart, rangeEnd, type JornadaRange,
+  FROM_OPTIONS, TO_OPTIONS, formatJornada, formatRange, inHours, isMadrugada, jornadaOf,
+  rangeEnd, type JornadaRange,
 } from '@/lib/jornadas';
+import { jornadasSpan } from '@/lib/historySpan';
 import { orderDateToMillis, sortByKitchenDay } from '../contabilidad/sortByKitchenDay';
 import { normalize } from '../contabilidad/utils';
 import { OrderRow } from '../contabilidad/components/OrderRow';
@@ -28,7 +31,7 @@ const SIN_FECHA = 'sin-fecha';
  * Las cifras de ventas y pagos viven en Contabilidad.
  */
 export default function HistorialPage() {
-  const { orders: rawOrders, loading, error, fetchOrders } = useContabilidad();
+  const { keepDetails } = useSocket();
   const { kitchens, selectedKitchenId: operativeKitchenId, selectKitchen } = useKitchenSelector();
   // Una cocina inactiva se puede consultar (histórico) pero no puede ser la cocina de trabajo
   const [inactiveKitchenId, setInactiveKitchenId] = useState<string | null>(null);
@@ -39,10 +42,15 @@ export default function HistorialPage() {
     if (!inactive) selectKitchen(id);
   };
   const selectedKitchen = kitchens.find((k) => k.id === selectedKitchenId) ?? null;
-  const allOrders = useEnrichedOrders(rawOrders, kitchens);
-
   const [today] = useState(() => jornadaOf(new Date()));
   const [range, setRange] = useState<JornadaRange>({ from: today, to: today });
+  const end = rangeEnd(range);
+  const spans = useMemo(
+    () => (selectedKitchenId ? [jornadasSpan(range.from, end)] : null),
+    [selectedKitchenId, range.from, end],
+  );
+  const { orders: rawOrders, loading, error, source, syncedAt, refetch } = useHistory('reception', selectedKitchenId, spans);
+  const allOrders = useEnrichedOrders(rawOrders, kitchens, source ?? undefined, keepDetails);
   const [fromMin, setFromMin] = useState<number | null>(null);
   const [toMin, setToMin] = useState<number | null>(null);
   const [search, setSearch] = useState('');
@@ -56,16 +64,6 @@ export default function HistorialPage() {
     const text = new URLSearchParams(window.location.search).get('buscar');
     if (text) setSearch(text);
   }, []);
-
-  const end = rangeEnd(range);
-  const load = useCallback(() => {
-    if (!selectedKitchenId) return;
-    fetchOrders(jornadaStart(range.from).toISOString(), jornadaEnd(end).toISOString(), selectedKitchenId);
-  }, [fetchOrders, selectedKitchenId, range.from, end]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   const couriers = useMemo(() => {
     const map = new Map<string, string>();
@@ -133,13 +131,15 @@ export default function HistorialPage() {
   );
 
   return (
-    <div className="max-w-6xl mx-auto pb-10 lg:flex lg:items-start lg:gap-6">
+    <>
+    <div className="isolate max-w-6xl mx-auto pb-10 lg:flex lg:items-start lg:gap-6">
       {/* Filtros fijos a la izquierda en pantallas anchas */}
       <aside aria-label="Filtros del historial" className="hidden lg:block w-80 shrink-0 rounded-2xl border border-neutral-black-20 bg-white p-5">
         {filters}
       </aside>
 
       <div className="flex-1 min-w-0 space-y-4">
+        <HistoryStatusBanner source={source} syncedAt={syncedAt} onRetry={refetch} />
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-primary-red flex items-center justify-center shrink-0">
             <History size={20} className="text-white" />
@@ -212,7 +212,7 @@ export default function HistorialPage() {
           <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 flex items-center gap-2">
             <AlertTriangle size={16} className="shrink-0" />
             {error}
-            <Button variant="ghost" size="sm" onClick={load} className="ml-auto" aria-label="Reintentar">
+            <Button variant="ghost" size="sm" onClick={refetch} className="ml-auto" aria-label="Reintentar">
               <RefreshCw size={14} />
             </Button>
           </div>
@@ -267,8 +267,9 @@ export default function HistorialPage() {
           </div>
         )}
       </div>
+    </div>
 
-      {/* Panel de filtros en el celular */}
+      {/* Panel de filtros en el celular. Fuera del `isolate`, para que quede encima de la barra */}
       {sheetOpen && (
         <div className="lg:hidden fixed inset-0 z-50">
           <button
@@ -314,6 +315,6 @@ export default function HistorialPage() {
           onClose={() => setSelectedOrderId(null)}
         />
       )}
-    </div>
+    </>
   );
 }

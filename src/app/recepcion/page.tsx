@@ -7,7 +7,6 @@ import { useSocket } from '@/contexts/SocketContext';
 import { useKitchenSelector } from '@/hooks/kitchen/useKitchenSelector';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { useEnrichedOrders } from '@/hooks/useEnrichedOrders';
-import { useSaveBoard } from '@/hooks/offline/useSaveBoard';
 import { BoardStatusBanner, NoSavedOrders } from '@/components/offline/BoardStatusBanner';
 import { useCourierPanel } from '@/contexts/CourierPanelContext';
 import { usePaymentChangeRequest } from '@/hooks/reception/usePaymentChangeRequest';
@@ -49,11 +48,10 @@ const FOCUS_MS = 2500;
 export default function RecepcionPage() {
   const { user } = useAuth();
   const { userProfile } = useUserProfile();
-  const { orders, ordersReady, ordersSource, boardStatus } = useSocket();
+  const { orders, ordersReady, ordersSource, keepDetails, boardStatus } = useSocket();
   const { kitchens } = useKitchenSelector();
   const { filterCourierIds, clearCourierFilter } = useCourierPanel();
-  const enrichedOrders = useEnrichedOrders(orders, kitchens, ordersSource);
-  useSaveBoard(enrichedOrders);
+  const enrichedOrders = useEnrichedOrders(orders, kitchens, ordersSource, keepDetails);
   const handleRequestPaymentChange = usePaymentChangeRequest();
   // Recepción cobra como siempre (elige el método mientras el pago no esté aprobado y lo
   // aprueba). Las correcciones (método con el pago aprobado, otros estados) las aplica un
