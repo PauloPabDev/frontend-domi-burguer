@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { WorkerOrder, WorkerKitchen, STATUS_CONFIG } from '@/types/worker';
 import { OrderStatus } from '@/types/orders';
 import { PaymentChange, PaymentChangeRequestInput } from '@/types/paymentChangeRequest';
 import { RecepcionOrderCard } from './RecepcionOrderCard';
 import { RecepcionOrderDetailModal } from './RecepcionOrderDetailModal';
+import { FOCUS_RING } from './OrderKanbanColumn';
+import type { OrderMatches } from '@/lib/orderSearch';
 import { cn } from '@/lib/utils';
 
 // Estados "en curso": la pestaña En curso los junta en una sola lista
@@ -15,7 +17,7 @@ const CLOSING_STATUSES: OrderStatus[] = ['delivered', 'pending_payment'];
 // "Todas" (pestaña por defecto): las órdenes actuales en cualquier estado del tablero
 const ALL_STATUSES: OrderStatus[] = [...ACTIVE_STATUSES, ...CLOSING_STATUSES];
 
-type ListFilter = 'all' | 'active' | OrderStatus;
+export type ListFilter = 'all' | 'active' | OrderStatus;
 
 const FILTER_STATUSES: Partial<Record<ListFilter, OrderStatus[]>> = {
   all: ALL_STATUSES,
@@ -33,6 +35,13 @@ interface RecepcionOrderListProps {
   onMarkPaid?: (orderId: string) => Promise<void>;
   onAdminPaymentChange?: (orderId: string, previousMethod: string, change: PaymentChange) => Promise<void>;
   onRequestPaymentChange?: (orderId: string, input: PaymentChangeRequestInput) => Promise<void>;
+  /** Pestaña de estado elegida */
+  tab: ListFilter;
+  onTabChange: (tab: ListFilter) => void;
+  /** Resultado del buscador (null: no se está buscando). Al buscar se miran todos los estados */
+  matches?: OrderMatches | null;
+  /** Card que se señala un momento (pedido nuevo al quitar el filtro) */
+  focusOrderId?: string | null;
 }
 
 /**
@@ -45,14 +54,23 @@ interface RecepcionOrderListProps {
  * con un tope de 1/3 del ancho (xl). Así, con órdenes largas quedan 3 por
  * fila, y con nombres y pedidos cortos entran más.
  */
-export const RecepcionOrderList: React.FC<RecepcionOrderListProps> = ({ orders, ...cardHandlers }) => {
-  const [filter, setFilter] = useState<ListFilter>('all');
+export const RecepcionOrderList = memo(function RecepcionOrderList({
+  orders,
+  tab,
+  onTabChange,
+  matches = null,
+  focusOrderId = null,
+  ...cardHandlers
+}: RecepcionOrderListProps) {
+  // La búsqueda mira todos los estados; al quitarla vuelve la pestaña que estaba
+  const filter = matches ? 'all' : tab;
   // Se guarda el id (no la orden) para que el modal refleje los cambios en vivo del socket;
   // si la orden desaparece (p. ej. se cancela), el modal se cierra solo.
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
   const detailOrder = detailOrderId ? orders.find((o) => o.id === detailOrderId) : undefined;
 
-  const countFor = (statuses: OrderStatus[]) => orders.filter((o) => statuses.includes(o.status)).length;
+  const countFor = (statuses: OrderStatus[]) =>
+    orders.filter((o) => statuses.includes(o.status) && (!matches || matches.has(o.id))).length;
 
   const tabs: { key: ListFilter; label: string; count: number; dots: string[] }[] = [
     { key: 'all', label: 'Todas', count: countFor(ALL_STATUSES), dots: [] },
@@ -70,23 +88,26 @@ export const RecepcionOrderList: React.FC<RecepcionOrderListProps> = ({ orders, 
     })),
   ];
 
-  const visibleStatuses = FILTER_STATUSES[filter] ?? [filter as OrderStatus];
-  const visibleOrders = orders
-    .filter((o) => visibleStatuses.includes(o.status))
-    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  const tabOrders = useMemo(() => {
+    const statuses = FILTER_STATUSES[filter] ?? [filter as OrderStatus];
+    return orders
+      .filter((o) => statuses.includes(o.status))
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  }, [orders, filter]);
+  const isEmpty = matches ? !tabOrders.some((o) => matches.has(o.id)) : tabOrders.length === 0;
 
   return (
     <div className="h-full flex flex-col gap-2 min-h-0">
       <div role="tablist" className="flex gap-1.5 overflow-x-auto scrollbar-hide shrink-0">
-        {tabs.map((tab) => {
-          const isActive = filter === tab.key;
+        {tabs.map((item) => {
+          const isActive = filter === item.key;
           return (
             <button
-              key={tab.key}
+              key={item.key}
               type="button"
               role="tab"
               aria-selected={isActive}
-              onClick={() => setFilter(tab.key)}
+              onClick={() => onTabChange(item.key)}
               className={cn(
                 'flex items-center gap-1.5 shrink-0 px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors',
                 isActive
@@ -94,21 +115,21 @@ export const RecepcionOrderList: React.FC<RecepcionOrderListProps> = ({ orders, 
                   : 'bg-white text-neutral-black-80 border-neutral-black-20 hover:border-neutral-black-40'
               )}
             >
-              {tab.dots.length > 0 && (
+              {item.dots.length > 0 && (
                 <span className="flex -space-x-0.5">
-                  {tab.dots.map((dot) => (
+                  {item.dots.map((dot) => (
                     <span key={dot} className={cn('w-2 h-2 rounded-full ring-1 ring-white', dot)} />
                   ))}
                 </span>
               )}
-              {tab.label}
+              {item.label}
               <span
                 className={cn(
                   'text-[10px] font-bold px-1.5 py-0.5 rounded-full',
                   isActive ? 'bg-white/20' : 'bg-neutral-black-10'
                 )}
               >
-                {tab.count}
+                {item.count}
               </span>
             </button>
           );
@@ -116,27 +137,36 @@ export const RecepcionOrderList: React.FC<RecepcionOrderListProps> = ({ orders, 
       </div>
 
       <div className="kanban-scroll flex-1 min-h-0 overflow-y-auto pr-0.5">
-        {visibleOrders.length === 0 ? (
+        {isEmpty && (
           <div className="rounded-2xl border border-dashed border-neutral-black-20 flex items-start justify-center py-6 text-xs text-neutral-black-40">
             Sin órdenes
           </div>
-        ) : (
-          <div className="flex flex-wrap content-start gap-2">
-            {visibleOrders.map((order) => (
+        )}
+        {/* Al buscar, las que no coinciden se ocultan sin desmontarlas */}
+        <div hidden={isEmpty} className="flex flex-wrap content-start gap-2">
+          {tabOrders.map((order) => {
+            const match = matches?.get(order.id);
+            return (
               <div
                 key={order.id}
-                className="grow basis-auto min-w-[min(100%,320px)] max-w-full md:max-w-[calc((100%-0.5rem)/2)] xl:max-w-[calc((100%-1rem)/3)]"
+                data-order-id={order.id}
+                hidden={!!matches && !match}
+                className={cn(
+                  'grow basis-auto min-w-[min(100%,320px)] max-w-full md:max-w-[calc((100%-0.5rem)/2)] xl:max-w-[calc((100%-1rem)/3)]',
+                  focusOrderId === order.id && FOCUS_RING,
+                )}
               >
                 <RecepcionOrderCard
                   order={order}
                   {...cardHandlers}
                   compact
-                  onOpenDetail={() => setDetailOrderId(order.id)}
+                  match={match}
+                  onOpenDetail={setDetailOrderId}
                 />
               </div>
-            ))}
-          </div>
-        )}
+            );
+          })}
+        </div>
       </div>
 
       {detailOrder && (
@@ -148,4 +178,4 @@ export const RecepcionOrderList: React.FC<RecepcionOrderListProps> = ({ orders, 
       )}
     </div>
   );
-};
+});

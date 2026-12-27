@@ -75,6 +75,14 @@
   }
 }
 
+/* Franja del buscador de recepción */
+@keyframes search-banner-in {
+  from {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+}
+
 @keyframes marker-ping {
   0% {
     transform: scale(1);

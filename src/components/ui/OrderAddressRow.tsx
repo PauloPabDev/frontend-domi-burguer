@@ -20,6 +20,8 @@ import { cn } from '@/lib/utils';
 import { Location, PropertyType } from '@/types/locations';
 import { NotesPanel } from '@/components/notes/NotesPanel';
 import { Modal, ModalHeader } from '@/components/ui/modal';
+import { HighlightedText } from '@/components/ui/HighlightedText';
+import type { TextRange } from '@/lib/orderSearch';
 
 interface OrderAddressRowProps {
   location?: Location;
@@ -29,6 +31,9 @@ interface OrderAddressRowProps {
   compact?: boolean;
   /** Muestra las notas internas de la ubicación en el detalle. Solo para vistas del personal. */
   showNotes?: boolean;
+  /** Tramos que coinciden con la búsqueda de recepción (solo en compacto) */
+  addressRanges?: TextRange[];
+  floorRanges?: TextRange[];
   className?: string;
 }
 
@@ -238,6 +243,8 @@ export function OrderAddressRow({
   floor,
   compact = false,
   showNotes = false,
+  addressRanges,
+  floorRanges,
   className,
 }: OrderAddressRowProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -267,10 +274,15 @@ export function OrderAddressRow({
       <>
         <div className={cn('flex items-start gap-1.5', className)}>
           <div className="flex-1 min-w-0 space-y-0.5">
-            <p className="text-[13px] font-bold text-neutral-black-80 leading-snug line-clamp-2">{displayAddress}</p>
+            <p className="text-[13px] font-bold text-neutral-black-80 leading-snug line-clamp-2">
+              <HighlightedText text={displayAddress} ranges={addressRanges} />
+            </p>
             {displayFloor && (
               <p className="text-[11px] text-neutral-black-100 leading-tight">
-                Piso / Apto: <span className="font-semibold text-neutral-black-80">{displayFloor}</span>
+                Piso / Apto:{' '}
+                <span className="font-semibold text-neutral-black-80">
+                  <HighlightedText text={displayFloor} ranges={floorRanges} />
+                </span>
               </p>
             )}
             {location?.comment && (

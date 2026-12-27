@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Bike, ChevronDown, Settings, X } from 'lucide-react';
 import { useCourierPanel } from '@/contexts/CourierPanelContext';
 import { cn } from '@/lib/utils';
@@ -9,7 +9,7 @@ interface CourierFilterPanelProps {
   className?: string;
 }
 
-export const CourierFilterPanel: React.FC<CourierFilterPanelProps> = ({ className }) => {
+export const CourierFilterPanel = memo(function CourierFilterPanel({ className }: CourierFilterPanelProps) {
   const { activeCouriers, filterCourierIds, toggleFilterCourier, clearCourierFilter, openPanel, loading } =
     useCourierPanel();
   const [isOpen, setIsOpen] = useState(true);
@@ -115,4 +115,4 @@ export const CourierFilterPanel: React.FC<CourierFilterPanelProps> = ({ classNam
       </div>
     </div>
   );
-};
+});

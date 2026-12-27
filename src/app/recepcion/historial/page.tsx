@@ -51,6 +51,12 @@ export default function HistorialPage() {
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const selectedOrder = allOrders.find((o) => o.id === selectedOrderId) ?? null;
 
+  // El buscador de Pedidos manda aquí lo que no encontró en el tablero: /recepcion/historial?buscar=…
+  useEffect(() => {
+    const text = new URLSearchParams(window.location.search).get('buscar');
+    if (text) setSearch(text);
+  }, []);
+
   const end = rangeEnd(range);
   const load = useCallback(() => {
     if (!selectedKitchenId) return;
