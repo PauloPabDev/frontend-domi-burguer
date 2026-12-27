@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
-import { useAuth } from '@/contexts/AuthContext';
-import { useUserProfile } from '@/hooks/useUserProfile';
+import { usePathname } from 'next/navigation';
+import { useWorkerAccess } from '@/hooks/offline/useWorkerAccess';
 import { SocketProvider, useSocket } from '@/contexts/SocketContext';
 import { CourierPanelProvider } from '@/contexts/CourierPanelContext';
 import { RecepcionNavbar } from '@/components/recepcion/RecepcionNavbar';
@@ -13,6 +11,8 @@ import { CourierManagerPanel } from '@/components/recepcion/CourierManagerPanel'
 import { useKitchenSelector } from '@/hooks/kitchen/useKitchenSelector';
 import { KitchenSelector } from '@/components/cocina/KitchenSelector';
 import { WorkerKitchen } from '@/types/worker';
+
+const RECEPTION_ROLES = ['reception', 'admin'];
 
 // Sin cocina elegida el tablero llegaría vacío; se pide elegir una (mismo flujo que el dropdown del navbar)
 function NoKitchenNotice({ kitchens, onSelect }: { kitchens: WorkerKitchen[]; onSelect: (id: string) => void }) {
@@ -57,20 +57,9 @@ function RecepcionLayoutInner({ children }: { children: React.ReactNode }) {
 }
 
 export default function RecepcionLayout({ children }: { children: React.ReactNode }) {
-  const { user, loading: authLoading } = useAuth();
-  const { userProfile, loading: profileLoading } = useUserProfile();
-  const router = useRouter();
+  const access = useWorkerAccess(RECEPTION_ROLES);
 
-  const loading = authLoading || profileLoading;
-
-  useEffect(() => {
-    if (loading) return;
-    if (!user) { router.replace('/login'); return; }
-    const hasAccess = userProfile?.roles?.includes('reception') || userProfile?.roles?.includes('admin');
-    if (userProfile && !hasAccess) router.replace('/');
-  }, [user, userProfile, loading, router]);
-
-  if (loading) {
+  if (access === 'loading') {
     // Mismo chrome que RecepcionLayoutInner: barra superior (pill del navbar) + main
     return (
       <>
@@ -86,8 +75,7 @@ export default function RecepcionLayout({ children }: { children: React.ReactNod
     );
   }
 
-  const hasAccess = userProfile?.roles?.includes('reception') || userProfile?.roles?.includes('admin');
-  if (!user || (userProfile && !hasAccess)) return null;
+  if (access === 'denied') return null;
 
   return <RecepcionLayoutInner>{children}</RecepcionLayoutInner>;
 }

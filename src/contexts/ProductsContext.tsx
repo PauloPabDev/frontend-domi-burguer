@@ -4,6 +4,8 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { ProductService } from '@/services/productService';
 import { Product } from '@/types/product';
+import { useRetryTick } from '@/hooks/offline/useRetryTick';
+import { isNetworkError } from '@/utils/httpError';
 
 interface ProductsContextValue {
   products: Map<string, Product>;
@@ -20,6 +22,9 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
   const [products, setProducts] = useState<Map<string, Product>>(new Map());
   const [loading, setLoading] = useState(false);
   const fetchedFor = useRef<string | null>(null);
+  // Si la app abrió sin internet, el catálogo se vuelve a pedir: sin él las órdenes nuevas salen sin color
+  const [failed, setFailed] = useState(false);
+  const retryTick = useRetryTick(failed);
 
   useEffect(() => {
     if (!user) {
@@ -40,10 +45,15 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
       .then(({ body }) => {
         const map = new Map(body.map((p) => [p.id, p]));
         setProducts(map);
+        setFailed(false);
       })
-      .catch(() => {})
+      .catch((error) => {
+        if (!isNetworkError(error)) return;
+        fetchedFor.current = null;
+        setFailed(true);
+      })
       .finally(() => setLoading(false));
-  }, [user]);
+  }, [user, retryTick]);
 
   return (
     <ProductsContext.Provider value={{ products, loading }}>

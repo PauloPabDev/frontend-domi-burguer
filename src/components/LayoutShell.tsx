@@ -7,6 +7,7 @@ import { AnnouncementsHost } from "@/components/announcements/AnnouncementsHost"
 import { StoreStatusAlert } from "@/components/announcements/StoreStatusAlert";
 import { PromptHost } from "@/components/prompts/PromptHost";
 import { ClarityLoader } from "@/components/consent/ClarityLoader";
+import { SavedOrdersLink } from "@/components/offline/SavedOrdersLink";
 import { ClientSocketProvider } from "@/contexts/ClientSocketContext";
 import { USING_MOCK_PRICES } from "@/data/products";
 
@@ -44,6 +45,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
           <div className="h-28 bg-primary-red lg:hidden" />
         </>
       )}
+      {pathname === "/" && <SavedOrdersLink className="fixed inset-x-4 top-[max(1rem,env(safe-area-inset-top))] z-[310] mx-auto max-w-md" />}
       {showPublicChrome && <PromptHost />}
       {showPublicChrome && <ClarityLoader />}
       {showPublicChrome && <AnnouncementsHost />}

@@ -8,6 +8,7 @@ import nequiLogo from "@/media/img/nequi.png";
 import efectivoLogo from "@/media/img/efectivo.jpeg";
 import { PAYMENT_LABELS } from '@/types/worker';
 import { formatCOP } from '@/components/ui/OrderItemsList';
+import { useBoardReadOnly } from '@/contexts/BoardReadOnlyContext';
 import { cn } from '@/lib/utils';
 import type { PaymentMethod } from '@/types/orders';
 
@@ -83,8 +84,10 @@ export function OrderPaymentRow({
     paymentMethod === 'cash' &&
       total > 0 ? getCashChange(total) : null
 
-  const canChangeMethod = recepcionMode && !!onPaymentMethodChange && !paid;
-  const canMarkPaid = recepcionMode && !!onMarkPaid && !paid;
+  // Sin internet solo se muestra el pago; para cambiarlo hay que esperar la conexión
+  const readOnly = useBoardReadOnly();
+  const canChangeMethod = recepcionMode && !!onPaymentMethodChange && !paid && !readOnly;
+  const canMarkPaid = recepcionMode && !!onMarkPaid && !paid && !readOnly;
 
   const handleMethodAreaClick = () => {
     if (!canChangeMethod) return;
@@ -178,7 +181,7 @@ export function OrderPaymentRow({
         </div>
 
         {/* Confirmación de pago */}
-        {confirmingPaid && (
+        {confirmingPaid && !readOnly && (
           <div className="flex gap-1.5">
             <button
               type="button"
@@ -303,7 +306,7 @@ export function OrderPaymentRow({
       )}
 
       {/* Revertir pago ya confirmado — override de admin */}
-      {paid && onMarkPending && (
+      {paid && onMarkPending && !readOnly && (
         <button
           type="button"
           onClick={handleMarkPending}
@@ -316,7 +319,7 @@ export function OrderPaymentRow({
       )}
 
       {/* Confirmación de pago */}
-      {confirmingPaid && (
+      {confirmingPaid && !readOnly && (
         <div className="flex gap-1.5 mt-2">
           <button
             type="button"

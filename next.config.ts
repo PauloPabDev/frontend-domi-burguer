@@ -1,10 +1,23 @@
 import type { NextConfig } from "next";
+import { randomUUID } from "node:crypto";
 import withSerwistInit from "@serwist/next";
+import { APP_SHELLS, shellUrl } from "./src/lib/appShells";
+
+// Páginas que el service worker guarda para abrir la app sin internet. Se suman a los scripts y a
+// `public/`, que ya se guardaban (`additionalPrecacheEntries` los reemplazaría). La revisión cambia en
+// cada compilación porque el HTML apunta a los scripts de esa compilación.
+const buildRevision = randomUUID();
+const offlinePages = ["/offline", ...APP_SHELLS.map(shellUrl)].map((url) => ({
+  url,
+  revision: buildRevision,
+  size: 0,
+}));
 
 const withSerwist = withSerwistInit({
   swSrc: "src/sw.ts",
   swDest: "public/sw.js",
   disable: process.env.NODE_ENV !== "production",
+  manifestTransforms: [(entries) => ({ manifest: [...entries, ...offlinePages], warnings: [] })],
 });
 
 const nextConfig: NextConfig = {

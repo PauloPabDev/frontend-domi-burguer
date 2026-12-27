@@ -1,6 +1,7 @@
 import { defaultCache } from "@serwist/next/worker";
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
-import { Serwist } from "serwist";
+import { NetworkOnly, Serwist } from "serwist";
+import { APP_SHELLS, WORKER_SHELLS, shellUrl } from "@/lib/appShells";
 import { CAMPAIGN_CLICK_PARAM, type PushPayload } from "@/types/notifications";
 
 declare global {
@@ -11,18 +12,55 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
+// Con señal mala una petición puede quedarse colgada un minuto. Los trabajadores necesitan la página
+// ya: a los pocos segundos se abre la copia guardada. El inicio, que es de los clientes, espera más.
+const WORKER_TIMEOUT_SECONDS = 3;
+const HOME_TIMEOUT_SECONDS = 8;
+
+// Hasta ahora aquí quedaban respuestas de la API (perfiles, clientes) sin distinguir de quién eran
+const OLD_API_CACHE = "cross-origin";
+
+const isDocument = (request: Request) => request.destination === "document";
+
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
-  runtimeCaching: defaultCache,
+  runtimeCaching: [
+    {
+      // Datos con sesión: solo de la red. Lo que se ve sin internet lo guarda la página, separado por
+      // usuario (src/lib/offlineStore.ts); esta caché se lo mostraría a cualquiera en este equipo.
+      matcher: ({ request }) => request.headers.has("Authorization"),
+      handler: new NetworkOnly(),
+    },
+    {
+      matcher: ({ request, sameOrigin, url }) => isDocument(request) && sameOrigin && WORKER_SHELLS.includes(url.pathname),
+      handler: new NetworkOnly({ networkTimeoutSeconds: WORKER_TIMEOUT_SECONDS }),
+    },
+    {
+      // Navegación interna entre pantallas de trabajo: si no contesta, Next recarga la página completa
+      matcher: ({ request, sameOrigin, url }) =>
+        request.headers.get("RSC") === "1" && sameOrigin && WORKER_SHELLS.includes(url.pathname),
+      handler: new NetworkOnly({ networkTimeoutSeconds: WORKER_TIMEOUT_SECONDS }),
+    },
+    {
+      matcher: ({ request, sameOrigin, url }) => isDocument(request) && sameOrigin && url.pathname === "/",
+      handler: new NetworkOnly({ networkTimeoutSeconds: HOME_TIMEOUT_SECONDS }),
+    },
+    ...defaultCache,
+  ],
   fallbacks: {
     entries: [
+      // La página guardada es de esta misma versión del sitio, igual que sus scripts: siempre abre
+      ...APP_SHELLS.map((path) => ({
+        url: shellUrl(path),
+        matcher: ({ request }: { request: Request }) => isDocument(request) && new URL(request.url).pathname === path,
+      })),
       {
         url: "/offline",
         matcher({ request }) {
-          return request.destination === "document";
+          return isDocument(request);
         },
       },
     ],
@@ -30,6 +68,10 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(self.caches.delete(OLD_API_CACHE));
+});
 
 // ─── Notificaciones push ─────────────────────────────────────────────────────
 

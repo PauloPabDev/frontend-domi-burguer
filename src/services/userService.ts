@@ -1,5 +1,6 @@
 import { UserProfile } from '@/types/user';
 import { getApiUrl } from '@/utils/apiUrl';
+import { HttpError } from '@/utils/httpError';
 
 export class UserService {
   private static get API_URL(): string {
@@ -32,7 +33,7 @@ export class UserService {
     });
 
     if (!response.ok) {
-      throw new Error(`Error al obtener el usuario actual (${response.status})`);
+      throw new HttpError(`Error al obtener el usuario actual (${response.status})`, response.status);
     }
 
     return await response.json();
