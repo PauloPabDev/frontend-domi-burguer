@@ -76,10 +76,13 @@ const KEYBOARD_GAP = 8;
 /** Con menos alto (celular acostado) no caben fijos el título y los botones: se desliza todo el modal */
 const MIN_FIXED_LAYOUT_HEIGHT = 240;
 
-/** La hoja llena lo que queda encima del teclado; el modal centrado se centra ahí mismo. */
-function getKeyboardStyle(area: VisibleArea, isBottomSheet: boolean): React.CSSProperties {
+type MobileLayout = "fullScreen" | "bottomSheet" | "centered";
+
+/** Pantalla completa y hoja llenan lo que queda encima del teclado; el modal centrado se centra ahí mismo. */
+function getKeyboardStyle(area: VisibleArea, layout: MobileLayout): React.CSSProperties {
+  if (layout === "fullScreen") return { top: area.top, bottom: "auto", height: area.height, maxHeight: "none" };
   const maxHeight = area.height - KEYBOARD_GAP * 2;
-  return isBottomSheet
+  return layout === "bottomSheet"
     ? { top: area.top + KEYBOARD_GAP, bottom: "auto", height: area.height - KEYBOARD_GAP, maxHeight: "none" }
     : { top: area.top + area.height / 2, height: "auto", maxHeight };
 }
@@ -115,6 +118,7 @@ export function Modal({
   dirty = false,
   closeOnEscape = true,
   handleBackButton = true,
+  onBackButton,
   historyStateId,
   preventBodyScroll = true,
 
@@ -122,6 +126,7 @@ export function Modal({
   enableDragToDismiss = true,
   dragThreshold = 100,
   mobileBottomSheet = true,
+  mobileFullScreen = false,
 
   // Estilos
   overlayClassName,
@@ -145,7 +150,10 @@ export function Modal({
   const y = useMotionValue(0);
   const contentRef = React.useRef<HTMLDivElement>(null);
 
-  const isBottomSheet = isMobile && mobileBottomSheet;
+  const mobileMode: MobileLayout = mobileFullScreen ? "fullScreen" : mobileBottomSheet ? "bottomSheet" : "centered";
+  const layout: MobileLayout = isMobile ? mobileMode : "centered";
+  const isBottomSheet = layout === "bottomSheet";
+  const slidesUp = layout !== "centered";
   const keyboardArea = useAreaAboveKeyboard(open);
   const keyboardHeight = keyboardArea?.height;
 
@@ -161,6 +169,7 @@ export function Modal({
   useModalBackButton({
     open,
     onClose: () => onOpenChange(false),
+    onBack: onBackButton,
     stateId: historyStateId,
     enabled: handleBackButton,
   });
@@ -278,13 +287,13 @@ export function Modal({
               data-keyboard={keyboardArea ? "open" : undefined}
               style={{
                 ...(isBottomSheet && enableDragToDismiss ? { y } : {}),
-                ...(keyboardArea ? getKeyboardStyle(keyboardArea, isBottomSheet) : {}),
+                ...(keyboardArea ? getKeyboardStyle(keyboardArea, layout) : {}),
               }}
-              initial={isBottomSheet ? { y: "100%" } : { opacity: 0, scale: 0.95 }}
-              animate={isBottomSheet ? { y: 0 } : { opacity: 1, scale: 1 }}
-              exit={isBottomSheet ? { y: "100%" } : { opacity: 0, scale: 0.95 }}
+              initial={slidesUp ? { y: "100%" } : { opacity: 0, scale: 0.95 }}
+              animate={slidesUp ? { y: 0 } : { opacity: 1, scale: 1 }}
+              exit={slidesUp ? { y: "100%" } : { opacity: 0, scale: 0.95 }}
               transition={
-                isBottomSheet
+                slidesUp
                   ? { type: "spring", stiffness: 300, damping: 30 }
                   : { duration: 0.2, ease: "easeOut" }
               }
@@ -301,7 +310,7 @@ export function Modal({
                 modalContentVariants({
                   size,
                   variant,
-                  mobileMode: mobileBottomSheet ? "bottomSheet" : "centered",
+                  mobileMode,
                 }),
                 contentClassName,
                 keyboardHeight && keyboardHeight < MIN_FIXED_LAYOUT_HEIGHT && "overflow-auto"

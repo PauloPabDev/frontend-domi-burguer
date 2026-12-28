@@ -44,6 +44,18 @@ export const modalContentVariants = cva(
         form: "",
       },
       mobileMode: {
+        // Para escribir: el teclado ya ocupa casi la mitad, así que el formulario usa todo lo demás
+        fullScreen: [
+          "inset-0 h-dvh",
+          "pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]",
+          "data-[keyboard=open]:pb-0", // con teclado, abajo ya no está el borde de la pantalla
+          // Desktop: el mismo modal centrado de siempre
+          "sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-auto",
+          "sm:-translate-x-1/2 sm:-translate-y-1/2",
+          "sm:rounded-2xl",
+          "sm:w-full sm:max-h-[90dvh]",
+          "sm:py-0",
+        ],
         bottomSheet: [
           // Mobile: bottom sheet
           "bottom-0 left-0 right-0",

@@ -93,6 +93,8 @@ export interface ModalProps {
   closeOnEscape?: boolean;
   /** Manejar boton back del navegador */
   handleBackButton?: boolean;
+  /** Boton back del navegador dentro de un formulario por pasos: devolver true si solo se retrocedio un paso */
+  onBackButton?: () => boolean;
   /** ID unico para el history state (auto-generado si no se proporciona) */
   historyStateId?: string;
   /** Prevenir scroll del body cuando esta abierto */
@@ -105,6 +107,8 @@ export interface ModalProps {
   dragThreshold?: number;
   /** Mostrar como bottom sheet en mobile */
   mobileBottomSheet?: boolean;
+  /** Ocupar toda la pantalla en mobile: para formularios donde hay que escribir (ver FormScreen) */
+  mobileFullScreen?: boolean;
 
   // === Estilos ===
   /** Clases para el overlay */
