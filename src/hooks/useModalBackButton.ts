@@ -10,6 +10,8 @@ interface UseModalBackButtonOptions {
   open: boolean;
   /** Callback para cerrar el modal */
   onClose: () => void;
+  /** Retrocede un paso dentro del modal. Si devuelve true, el modal sigue abierto y atento al siguiente back */
+  onBack?: () => boolean;
   /** ID unico para identificar este modal en el history state */
   stateId?: string;
   /** Habilitar/deshabilitar el manejo del back button */
@@ -41,6 +43,7 @@ interface UseModalBackButtonReturn {
 export function useModalBackButton({
   open,
   onClose,
+  onBack,
   stateId: providedStateId,
   enabled = true,
 }: UseModalBackButtonOptions): UseModalBackButtonReturn {
@@ -51,8 +54,10 @@ export function useModalBackButton({
   // onClose suele ser una función inline nueva en cada render: va por ref para que el
   // efecto no se re-ejecute (y no empuje otra entrada al history) con cada render del modal.
   const onCloseRef = useRef(onClose);
+  const onBackRef = useRef(onBack);
   useEffect(() => {
     onCloseRef.current = onClose;
+    onBackRef.current = onBack;
   });
 
   // Si ya empujamos nuestra entrada al history, y el back diferido pendiente
@@ -77,6 +82,11 @@ export function useModalBackButton({
         return;
       }
       if (historyPushed.current) {
+        if (onBackRef.current?.()) {
+          // Ese back gastó nuestra entrada: se repone para que el siguiente no saque de la página
+          window.history.pushState({ [`modal_${stateId}`]: true }, "");
+          return;
+        }
         historyPushed.current = false;
         onCloseRef.current();
       }

@@ -47,6 +47,7 @@ export function AddressSection() {
     const hideOpenStatus = kitchenStatus?.open === true && (closesInMin === null || closesInMin > CLOSING_SOON_MIN);
     const statusLabel = kitchenStatus && !hideOpenStatus ? getKitchenStatusLabel(kitchenStatus, nowMs, { showCountdown: true }) : null;
     const [isListModalOpen, setIsListModalOpen] = useState(false);
+    const [hasAddressDraft, setHasAddressDraft] = useState(false);
 
     const hasMultipleLocations = listLocationsClient && listLocationsClient.length > 0;
     const hasSelectedLocation = addressClient || (location && isLoadingDeliveryPrice);
@@ -84,8 +85,8 @@ export function AddressSection() {
                         className=""
                         onClick={handleOpenModal}
                     >
-                        <Plus />
-                        AGREGAR DIRECCIÓN
+                        {!hasAddressDraft && <Plus />}
+                        {hasAddressDraft ? "SEGUIR CON MI DIRECCIÓN" : "AGREGAR DIRECCIÓN"}
                     </Button>
 
                     {user && hasMultipleLocations && (
@@ -125,8 +126,8 @@ export function AddressSection() {
                         className="rounded-[30px] flex items-center gap-2 h-[40px] w-full label-font border-[1.5px] border-solid border-[#313131]"
                         onClick={handleOpenModal}
                     >
-                        <Plus className="w-4 h-4" />
-                        CREAR NUEVA DIRECCIÓN
+                        {!hasAddressDraft && <Plus className="w-4 h-4" />}
+                        {hasAddressDraft ? "SEGUIR CON MI NUEVA DIRECCIÓN" : "CREAR NUEVA DIRECCIÓN"}
                     </Button>
                     {user && (
                         <Button
@@ -147,6 +148,8 @@ export function AddressSection() {
                 isOpen={isModalOpen}
                 onClose={handleCloseModal}
                 addressToEdit={addressToEdit}
+                showSavedLocations
+                onDraftChange={setHasAddressDraft}
             />
 
             <ModalLocationsList

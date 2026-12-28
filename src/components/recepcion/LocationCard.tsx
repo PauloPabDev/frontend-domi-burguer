@@ -24,6 +24,7 @@ export const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
   building: 'Edificio',
   urbanization: 'Urbanización',
   office: 'Oficina',
+  hotel: 'Hotel',
 };
 
 function DetailRow({ label, value }: { label: string; value: string }) {

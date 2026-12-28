@@ -1,136 +1,180 @@
 "use client";
 
-import { useRef } from "react";
-import { useAuth } from "@/contexts/AuthContext";
-import { useAddressSubmit } from "@/hooks/address/useAddressSubmit";
-import { useGooglePlaces } from "@/hooks/useGooglePlaces";
-import { Address } from "@/types/address";
-import { Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { getIdToken } from "firebase/auth";
-import { useCheckoutForm } from "@/contexts/CheckoutFormContext";
-import CreateAddressInputSection from "./createAddressInputSection";
-import { useAddressForm } from "@/hooks/address/useAddressForm";
-import ActionsButtons from "./ActionsButtons";
-import { Modal } from "@/components/ui/modal";
+import { FormScreen } from "@/components/ui/modal";
 import { modalErrorVariants } from "@/components/ui/modal/variants";
+import { useAuth } from "@/contexts/AuthContext";
+import { useCheckoutForm } from "@/contexts/CheckoutFormContext";
+import { useAddressForm, type AddressFormState } from "@/hooks/address/useAddressForm";
+import { useAddressSearch, type AddressSuggestion } from "@/hooks/address/useAddressSearch";
+import { useAddressSubmit } from "@/hooks/address/useAddressSubmit";
+import { getDoorError, getPlaceError } from "@/lib/addressSteps";
 import { cn } from "@/lib/utils";
+import { Address } from "@/types/address";
+import { DoorStep } from "./DoorStep";
+import { PlaceStep } from "./PlaceStep";
 
 interface ModalAddressProps {
   isOpen: boolean;
   onClose: () => void;
   addressToEdit?: Address | null;
+  /** Ofrecer las direcciones guardadas en el primer paso: solo donde se está pidiendo */
+  showSavedLocations?: boolean;
+  /** Avisa si quedó una dirección a medias, para ofrecer seguir con ella */
+  onDraftChange?: (hasDraft: boolean) => void;
 }
 
-export const ModalAddress = ({ isOpen, onClose }: ModalAddressProps) => {
+export const ModalAddress = ({ isOpen, onClose, showSavedLocations = false, onDraftChange }: ModalAddressProps) => {
   const { user } = useAuth();
+  const { setLocation, setListLocationsClient, listLocationsClient } = useCheckoutForm();
 
-  const {
-    setLocation,
-    setListLocationsClient,
-    listLocationsClient,
-  } = useCheckoutForm();
-
-  const { formState, updateField, resetForm, errors, validateAndFocus, clearError } = useAddressForm();
+  // Al cerrar no se borra nada: al volver, sigue donde iba
+  const { formState, updateField, resetForm } = useAddressForm();
+  const [step, setStep] = useState<1 | 2>(1);
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [openingId, setOpeningId] = useState<string | null>(null);
 
   const addressRef = useRef<HTMLInputElement>(null);
-  const addressNameRef = useRef<HTMLInputElement>(null);
   const floorRef = useRef<HTMLInputElement>(null);
-  const commentRef = useRef<HTMLTextAreaElement>(null);
 
-  const { submitAddress, isSubmitting, error } = useAddressSubmit(
+  const search = useAddressSearch(formState.address, isOpen && step === 1 && !formState.coordinates);
+
+  const hasDraft = formState.address.trim() !== "";
+  useEffect(() => {
+    onDraftChange?.(hasDraft);
+  }, [hasDraft, onDraftChange]);
+
+  const { submitAddress, isSubmitting } = useAddressSubmit(
     (location) => {
       // Solo agregamos la location, el cálculo del delivery se hace en el contexto
       setListLocationsClient([...listLocationsClient, location]);
       setLocation(location);
       onClose();
       resetForm();
+      setStep(1);
     },
     (error) => {
       console.error("Error al crear dirección:", error);
     }
   );
 
-  const { isLoaded, onLoad, onPlaceChanged } = useGooglePlaces((place) => {
-    if (place.geometry?.location && place.formatted_address) {
-      const lat = place.geometry.location.lat();
-      const lng = place.geometry.location.lng();
+  const goToStep = (next: 1 | 2) => {
+    setFieldError(null);
+    setSubmitError(null);
+    setStep(next);
+  };
 
-      if (typeof lat === "number" && typeof lng === "number") {
-        updateField("coordinates", { lat, lng });
-        updateField("address", place.formatted_address);
-      }
+  const handleFieldChange = <K extends keyof AddressFormState>(field: K, value: AddressFormState[K]) => {
+    updateField(field, value);
+    setFieldError(null);
+  };
+
+  const handleAddressChange = (value: string) => {
+    handleFieldChange("address", value);
+    // Las coordenadas eran de la dirección elegida: con otro texto llevarían el pedido al sitio anterior
+    updateField("coordinates", null);
+  };
+
+  const handleSuggestion = async (suggestion: AddressSuggestion) => {
+    if (openingId) return;
+    setOpeningId(suggestion.placeId);
+    setFieldError(null);
+    const place = await search.getPlace(suggestion.placeId);
+    setOpeningId(null);
+    if (!place) {
+      setFieldError("No pudimos ubicar esa dirección. Revisa tu conexión e intenta otra vez.");
+      return;
     }
-  });
+    updateField("address", place.address);
+    updateField("coordinates", place.coordinates);
+    goToStep(2);
+  };
 
-  const handleConfirm = async () => {
-    if (!validateAndFocus({ addressRef, addressNameRef, floorRef, commentRef })) return;
+  const handleContinue = () => {
+    const error = getPlaceError(formState.address, formState.coordinates);
+    if (error) {
+      setFieldError(error);
+      addressRef.current?.focus();
+      return;
+    }
+    goToStep(2);
+  };
 
+  const handleSave = async () => {
+    if (isSubmitting) return;
+    const error = getDoorError(formState.floor);
+    if (error) {
+      setFieldError(error);
+      floorRef.current?.focus();
+      return;
+    }
+
+    setSubmitError(null);
     try {
-      let token: string | null = null;
-      if (user) {
-        token = await getIdToken(user);
-      }
+      const token = user ? await getIdToken(user) : null;
       await submitAddress(
-        createLocationData(),
+        {
+          name: formState.addressName.trim(),
+          address: formState.address,
+          coordinates: formState.coordinates,
+          propertyType: formState.selectedType,
+          floor: formState.floor.trim(),
+          comment: formState.comment.trim(),
+        },
         token
       );
-    } catch (error) {
-      console.error("Error al confirmar dirección:", error);
+    } catch {
+      setSubmitError("No pudimos guardar la dirección. Revisa tu conexión e intenta otra vez.");
     }
   };
 
-  const createLocationData = () => ({
-    name: formState.addressName,
-    address: formState.address,
-    coordinates: formState.coordinates,
-    propertyType: formState.selectedType,
-    floor: formState.floor || "",
-    comment: formState.comment || "",
-  });
-
   return (
-    <Modal
+    <FormScreen
       open={isOpen}
-      onOpenChange={(open) => !open && onClose()}
-      title="NUEVA DIRECCIÓN"
-      size="xl"
-      ariaLabel="seleccionar direccion"
-      preventCloseSelectors={[".pac-container"]}
-      footer={
-        <ActionsButtons
-          onClose={onClose}
-          isSubmitting={isSubmitting}
-          handleConfirm={handleConfirm}
-        />
-      }
-      contentClassName="lg:w-[900px] lg:h-[680px]"
-      bodyClassName="px-5 lg:px-8"
+      onClose={onClose}
+      onBack={step === 2 ? () => goToStep(1) : undefined}
+      title="Nueva dirección"
+      step={step}
+      totalSteps={2}
+      submitLabel={step === 1 ? "CONTINUAR" : "GUARDAR DIRECCIÓN"}
+      onSubmit={step === 1 ? handleContinue : handleSave}
+      submitting={isSubmitting}
+      submittingLabel="GUARDANDO..."
     >
-      {error && (
-        <div className={cn(modalErrorVariants({ type: "error" }), "mb-4")}>
-          {error}
+      {submitError && (
+        <div role="alert" className={cn(modalErrorVariants({ type: "error" }), "mb-4 text-left")}>
+          {submitError}
         </div>
       )}
 
-      {isSubmitting && (
-        <div className="absolute inset-0 bg-black/50 flex items-center justify-center z-50 rounded-2xl">
-          <Loader2 className="animate-spin text-primary-red" size={70} />
-        </div>
+      {step === 1 ? (
+        <PlaceStep
+          inputRef={addressRef}
+          address={formState.address}
+          error={fieldError}
+          search={search}
+          openingId={openingId}
+          savedLocations={showSavedLocations ? listLocationsClient : []}
+          onAddressChange={handleAddressChange}
+          onSuggestion={handleSuggestion}
+          onSavedLocation={(location) => {
+            setLocation(location);
+            onClose();
+          }}
+          onSubmit={handleContinue}
+        />
+      ) : (
+        <DoorStep
+          floorRef={floorRef}
+          formState={formState}
+          error={fieldError}
+          onFieldChange={handleFieldChange}
+          onChangePlace={() => goToStep(1)}
+          onSubmit={handleSave}
+        />
       )}
-
-      <CreateAddressInputSection
-        isLoaded={isLoaded}
-        onLoad={onLoad}
-        onPlaceChanged={onPlaceChanged}
-        formState={formState}
-        updateField={updateField}
-        errors={errors}
-        clearError={clearError}
-        addressRef={addressRef}
-        addressNameRef={addressNameRef}
-        floorRef={floorRef}
-        commentRef={commentRef}
-      />
-    </Modal>
+    </FormScreen>
   );
 };
