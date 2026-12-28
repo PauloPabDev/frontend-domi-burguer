@@ -1,52 +1,35 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useState } from "react";
 import { PhoneNumberInput } from "@/components/ui/inputPhone";
 import { useAuth } from "@/contexts/AuthContext";
 import useFormCart from "@/hooks/cart/useFormcart";
+import { useCheckoutFormStore } from "@/store/checkoutFormStore";
 import { Phone } from "lucide-react";
-
-// Lazy load modal pesado
-const PhoneVerificationModal = dynamic(
-    () => import("@/components/phone/PhoneVerificationModal").then(mod => mod.PhoneVerificationModal),
-    { ssr: false }
-);
 
 const InputPhone = () => {
     const { user } = useAuth();
-    const [phoneModalOpen, setPhoneModalOpen] = useState(false);
+    const { setPhoneModalOpen } = useCheckoutFormStore();
 
     const {
         formData,
         handlePhoneChange,
     } = useFormCart();
 
-    // Usuario autenticado: el aviso desaparece al verificar, pero el modal sigue montado
-    // para que se alcance a ver la felicitación.
+    // Usuario autenticado: solo el aviso. La verificación la monta la página del carrito
     if (user) {
+        if (user.phoneNumber) return null;
         return (
-            <>
-                {!user.phoneNumber && (
-                    <button
-                        type="button"
-                        onClick={() => setPhoneModalOpen(true)}
-                        className="w-full flex items-center gap-3 p-3 bg-amber-50 rounded-lg border border-amber-200 hover:bg-amber-100 transition-colors"
-                    >
-                        <Phone className="w-5 h-5 text-amber-600" />
-                        <div className="flex-1 text-left">
-                            <p className="text-sm text-amber-700 font-medium">Verifica tu número de teléfono</p>
-                            <p className="text-xs text-amber-600">Requerido para completar tu pedido</p>
-                        </div>
-                    </button>
-                )}
-                <PhoneVerificationModal
-                    open={phoneModalOpen}
-                    onOpenChange={setPhoneModalOpen}
-                    mode="link"
-                    onSuccess={handlePhoneChange}
-                />
-            </>
+            <button
+                type="button"
+                onClick={() => setPhoneModalOpen(true)}
+                className="w-full flex items-center gap-3 p-3 bg-amber-50 rounded-lg border border-amber-200 hover:bg-amber-100 transition-colors"
+            >
+                <Phone className="w-5 h-5 text-amber-600" />
+                <div className="flex-1 text-left">
+                    <p className="text-sm text-amber-700 font-medium">Verifica tu número de teléfono</p>
+                    <p className="text-xs text-amber-600">Requerido para completar tu pedido</p>
+                </div>
+            </button>
         );
     }
 

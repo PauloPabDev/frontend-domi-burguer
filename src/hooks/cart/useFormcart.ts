@@ -19,7 +19,7 @@ import { useReorderStore } from "@/store/reorderStore";
 
 function useFormCart() {
   const { items, address, getSubtotal, getTotal } = useCartStore();
-  const { formData, setFormData, setFormField, error, setError, isSubmitting, setIsSubmitting } = useCheckoutFormStore();
+  const { formData, setFormData, setFormField, error, setError, isSubmitting, setIsSubmitting, setPhoneModalOpen } = useCheckoutFormStore();
   const { resetForm } = useCheckoutFormStore();
   const { clearCart } = useCartStore();
   const { clearAll: clearAppliedCode } = useAppliedCodeStore();
@@ -135,6 +135,12 @@ function useFormCart() {
     }
 
     if (!formData.phone.trim()) {
+      // Con cuenta no hay dónde escribirlo: se verifica ahí mismo
+      if (user) {
+        setError(null);
+        setPhoneModalOpen(true);
+        return false;
+      }
       setError("El teléfono es requerido");
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return false;

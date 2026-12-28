@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import dynamic from "next/dynamic";
 import { CheckoutFormProvider } from "@/contexts/CheckoutFormContext";
 
@@ -12,7 +12,6 @@ import { CheckoutForm } from "@/components/cart/CheckoutForm";
 import { CartSummary } from "@/components/cart/CartSummary";
 import { CartModals } from "@/components/cart/CartModals";
 import { ReorderBanner, useReorderBannerVisible } from "@/components/cart/ReorderBanner";
-import { useAuth } from "@/contexts/AuthContext";
 import { useCheckoutFormStore } from "@/store/checkoutFormStore";
 
 // Lazy load modal pesado
@@ -24,28 +23,17 @@ const PhoneVerificationModal = dynamic(
 export default function Cart() {
   const { handleSubmitWithValidation, isSubmitting } = useCartSubmit();
 
-  // Verificación de teléfono integrada
-  const { user } = useAuth();
-  const { setFormData } = useCheckoutFormStore();
-  const [phoneModalOpen, setPhoneModalOpen] = useState(false);
-  const [hasCheckedPhone, setHasCheckedPhone] = useState(false);
+  const { setFormData, isPhoneModalOpen, setPhoneModalOpen } = useCheckoutFormStore();
   const showReorderBanner = useReorderBannerVisible();
-
-  // Abrir modal si el usuario está autenticado pero no tiene teléfono verificado
-  useEffect(() => {
-    if (user && !hasCheckedPhone) {
-      if (!user.phoneNumber) {
-        setPhoneModalOpen(true);
-      }
-      setHasCheckedPhone(true);
-    }
-  }, [user, hasCheckedPhone]);
 
   // Callback cuando el teléfono se verifica exitosamente
   const handlePhoneVerified = (phoneNumber: string) => {
     // Actualizar el formData con el número verificado (el modal se cierra solo)
     setFormData({ phone: phoneNumber });
   };
+
+  // El estado vive en el store, que sigue vivo al salir del carrito: que no reaparezca abierta al volver
+  useEffect(() => () => setPhoneModalOpen(false), [setPhoneModalOpen]);
 
   return (
     <CheckoutFormProvider>
@@ -65,9 +53,9 @@ export default function Cart() {
           {/* Todos los modales */}
           <CartModals />
 
-          {/* Modal de verificación de teléfono */}
+          {/* Se abre desde el aviso del formulario o al tocar COMPRAR, nunca sola al entrar */}
           <PhoneVerificationModal
-            open={phoneModalOpen}
+            open={isPhoneModalOpen}
             onOpenChange={setPhoneModalOpen}
             mode="link"
             onSuccess={handlePhoneVerified}
