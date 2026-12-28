@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, BellRing, Check, ChefHat, Inbox, Loader2, Star, X } from 'lucide-react';
+import { ArrowRight, BellRing, Check, ChefHat, Inbox, Loader2, Star, Wallet, X } from 'lucide-react';
 import { useSocket } from '@/contexts/SocketContext';
 import { NavPillItem } from '@/components/navbar/NavPillItem';
 import { PAYMENT_LABELS, PAYMENT_STATUS_LABELS, WorkerKitchen } from '@/types/worker';
@@ -10,6 +10,8 @@ import { PaymentChangeRequest, PaymentChangeResolution } from '@/types/paymentCh
 import { PointsGrantRequest } from '@/types/pointsGrantRequest';
 import { POINT_TYPE_LABELS } from '@/types/points';
 import { formatTime } from '@/lib/dates';
+import { CajaCloseRequestMessage } from '@/types/caja';
+import { formatMoney } from '@/lib/caja';
 
 const valueLabel = (request: PaymentChangeRequest, value: string) =>
   (request.type === 'paymentMethod' ? PAYMENT_LABELS[value] : PAYMENT_STATUS_LABELS[value]) ?? value;
@@ -27,8 +29,8 @@ interface PaymentRequestsInboxProps {
  * a quien la pidió.
  */
 export function PaymentRequestsInbox({ kitchens = [], labelClassName }: PaymentRequestsInboxProps) {
-  const { paymentRequests, pointsRequests } = useSocket();
-  const pendingCount = paymentRequests.length + pointsRequests.length;
+  const { paymentRequests, pointsRequests, cashCloseRequests } = useSocket();
+  const pendingCount = paymentRequests.length + pointsRequests.length + cashCloseRequests.length;
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -80,13 +82,20 @@ export function PaymentRequestsInbox({ kitchens = [], labelClassName }: PaymentR
               </div>
 
               <div className="overflow-y-auto p-2 space-y-2">
-                {sorted.length + pointsRequests.length === 0 ? (
+                {pendingCount === 0 ? (
                   <div className="flex flex-col items-center gap-2 py-10 text-neutral-black-50">
                     <Inbox size={28} className="opacity-40" />
                     <p className="text-xs">No hay solicitudes pendientes</p>
                   </div>
                 ) : (
                   <>
+                    {cashCloseRequests.map((request) => (
+                      <CashCloseRequestItem
+                        key={request.requestId}
+                        request={request}
+                        kitchenName={kitchens.find((k) => k.id === request.kitchenId)?.name}
+                      />
+                    ))}
                     {pointsRequests.map((request) => (
                       <PointsRequestItem key={request.id} request={request} />
                     ))}
@@ -247,6 +256,101 @@ function PointsRequestItem({ request }: { request: PointsGrantRequest }) {
         >
           {loading === 'approve' ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
           Aprobar y sumar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function CashCloseRequestItem({ request, kitchenName }: { request: CajaCloseRequestMessage; kitchenName?: string }) {
+  const { resolveCashCloseRequest } = useSocket();
+  const [loading, setLoading] = useState<PaymentChangeResolution | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const pending = request.pendingOrders ?? [];
+
+  const handleResolve = async (resolution: PaymentChangeResolution) => {
+    if (loading) return;
+    setLoading(resolution);
+    setError(null);
+    try {
+      // Al resolverse, el contexto la saca de la lista y este componente se desmonta
+      await resolveCashCloseRequest(request.requestId, resolution, note.trim() || undefined);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo resolver la solicitud');
+      setLoading(null);
+    }
+  };
+
+  return (
+    <div className="rounded-xl border border-neutral-black-10 p-3 space-y-2">
+      <div className="flex items-center gap-1.5 text-[11px] text-neutral-black-50">
+        <span className="h-6 px-2 flex items-center gap-1 rounded-full bg-red-100 text-xs font-bold text-red-800">
+          <Wallet size={11} />
+          Cierre de caja
+        </span>
+        {kitchenName && (
+          <span className="flex items-center gap-0.5 min-w-0 truncate">
+            <ChefHat size={11} className="shrink-0" />
+            {kitchenName}
+          </span>
+        )}
+        <span className="ml-auto shrink-0 tabular-nums">{formatTime(request.createdAt)}</span>
+      </div>
+
+      <div className="grid grid-cols-3 gap-1.5 text-center">
+        <div className="rounded-lg bg-neutral-black-5 px-1.5 py-1">
+          <p className="text-[10px] text-neutral-black-50">Contó</p>
+          <p className="text-xs font-bold text-neutral-black-80 tabular-nums">{formatMoney(request.counted)}</p>
+        </div>
+        <div className="rounded-lg bg-neutral-black-5 px-1.5 py-1">
+          <p className="text-[10px] text-neutral-black-50">Esperado</p>
+          <p className="text-xs font-bold text-neutral-black-80 tabular-nums">{formatMoney(request.expected)}</p>
+        </div>
+        <div className="rounded-lg bg-red-50 px-1.5 py-1">
+          <p className="text-[10px] text-red-700">Diferencia</p>
+          <p className="text-xs font-bold text-red-700 tabular-nums">{request.difference > 0 ? '+' : ''}{formatMoney(request.difference)}</p>
+        </div>
+      </div>
+      <p className="text-[11px] text-neutral-black-50">
+        Límite de la sede: {formatMoney(request.differenceLimit)}
+        {pending.length > 0 && ` · ${pending.length} pedido${pending.length === 1 ? '' : 's'} sin facturar (${pending.map((o) => `#${o.dailyOrderNumber ?? '?'}`).join(', ')})`}
+      </p>
+      <p className="text-[11px] text-neutral-black-50">Pidió: {request.requestedByName || 'Recepción'}</p>
+
+      <input
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        maxLength={300}
+        placeholder="Nota para recepción (opcional)"
+        aria-label="Nota para recepción"
+        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-neutral-black-20 focus:outline-none focus:border-primary-red"
+      />
+
+      {error && (
+        <p role="alert" className="rounded-lg bg-red-50 border border-red-200 px-2.5 py-1.5 text-xs text-red-700">
+          {error}
+        </p>
+      )}
+
+      <div className="flex gap-1.5">
+        <button
+          type="button"
+          onClick={() => handleResolve('reject')}
+          disabled={!!loading}
+          className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg border border-neutral-black-20 text-xs font-semibold text-neutral-black-80 hover:bg-neutral-black-5 transition-colors disabled:opacity-50"
+        >
+          {loading === 'reject' ? <Loader2 size={12} className="animate-spin" /> : <X size={12} />}
+          Rechazar
+        </button>
+        <button
+          type="button"
+          onClick={() => handleResolve('approve')}
+          disabled={!!loading}
+          className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg bg-green-500 hover:bg-green-600 text-xs font-semibold text-white transition-colors disabled:opacity-60"
+        >
+          {loading === 'approve' ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
+          Autorizar cierre
         </button>
       </div>
     </div>

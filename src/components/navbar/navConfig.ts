@@ -17,6 +17,7 @@ import {
   Package,
   PlusCircle,
   Users,
+  Wallet,
 } from 'lucide-react';
 
 export type NavRole = 'cocina' | 'domiciliario' | 'recepcion' | 'admin';
@@ -60,7 +61,8 @@ export const NAV_CONFIG: Record<NavRole, NavEntry[]> = {
     { key: 'mapa', label: 'Mapa', Icon: Map, group: 'Operación', description: 'Motos y entregas en el mapa', href: '/recepcion/mapa' },
     { key: 'motos', label: 'Motos', Icon: Bike, group: 'Operación', description: 'Domiciliarios activos y su caja', action: true },
     { key: 'historial', label: 'Historial', Icon: History, group: 'Gestión', description: 'Pedidos por jornada', href: '/recepcion/historial' },
-    { key: 'contabilidad', label: 'Contabilidad', short: 'Caja', Icon: BarChart3, group: 'Gestión', description: 'Ventas, pagos y cierres', href: '/recepcion/contabilidad' },
+    { key: 'caja', label: 'Caja', Icon: Wallet, group: 'Gestión', description: 'Turno, movimientos, domiciliarios y cierre', href: '/recepcion/caja' },
+    { key: 'contabilidad', label: 'Contabilidad', short: 'Ventas', Icon: BarChart3, group: 'Gestión', description: 'Ventas y pagos por día', href: '/recepcion/contabilidad' },
     { key: 'cliente', label: 'Cliente', Icon: IdCard, group: 'Gestión', description: 'Buscar y editar clientes', href: '/recepcion/cliente' },
     { key: 'guiado', label: 'Crear (guiado)', short: 'Guiado', Icon: ListChecks, group: 'Operación', description: 'Pedido paso a paso', href: '/recepcion/nueva-orden-guiada' },
     { key: 'docs', label: 'Documentos', short: 'Guías', Icon: BookOpen, group: 'Ayuda', description: 'Manuales de recepción', href: '/recepcion/documentos' },
@@ -70,6 +72,7 @@ export const NAV_CONFIG: Record<NavRole, NavEntry[]> = {
     { key: 'ordenes', label: 'Órdenes', Icon: ClipboardList, group: 'Operación', description: 'Todas las órdenes por cocina', href: '/admin/ordenes' },
     { key: 'monitoreo', label: 'Monitoreo', Icon: Activity, group: 'Operación', description: 'Clientes y trabajadores en vivo', href: '/admin/monitoreo' },
     { key: 'productos', label: 'Productos', Icon: Package, group: 'Catálogo', description: 'Menú y precios', href: '/admin/productos' },
+    { key: 'caja', label: 'Caja', Icon: Wallet, group: 'Operación', description: 'Cuentas, bases, límites y cierres', href: '/admin/caja' },
     { key: 'cocinas', label: 'Cocinas', Icon: ChefHat, group: 'Catálogo', description: 'Sedes registradas', href: '/admin/cocinas' },
     { key: 'usuarios', label: 'Usuarios', Icon: Users, group: 'Personas y avisos', description: 'Roles y cocinas asignadas', href: '/admin/usuarios' },
     { key: 'avisos', label: 'Avisos', Icon: Megaphone, group: 'Personas y avisos', description: 'Modales y promociones', href: '/admin/avisos' },
