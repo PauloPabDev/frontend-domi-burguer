@@ -9,8 +9,10 @@ import { X, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useIsMounted } from "@/hooks/useIsMounted";
 import { useModalBackButton } from "@/hooks/useModalBackButton";
+import { useAreaAboveKeyboard } from "@/hooks/useAreaAboveKeyboard";
 import { Button } from "@/components/ui/button";
 
+import type { VisibleArea } from "@/lib/keyboardArea";
 import type {
   ModalProps,
   ModalHeaderProps,
@@ -63,6 +65,23 @@ function useIsMobile(breakpoint = 640) {
   }, [breakpoint]);
 
   return isMobile;
+}
+
+// ============================================
+// AJUSTE AL TECLADO DEL CELULAR
+// ============================================
+
+/** Aire entre el modal y el borde de lo que se ve con el teclado abierto */
+const KEYBOARD_GAP = 8;
+/** Con menos alto (celular acostado) no caben fijos el título y los botones: se desliza todo el modal */
+const MIN_FIXED_LAYOUT_HEIGHT = 240;
+
+/** La hoja llena lo que queda encima del teclado; el modal centrado se centra ahí mismo. */
+function getKeyboardStyle(area: VisibleArea, isBottomSheet: boolean): React.CSSProperties {
+  const maxHeight = area.height - KEYBOARD_GAP * 2;
+  return isBottomSheet
+    ? { top: area.top + KEYBOARD_GAP, bottom: "auto", height: area.height - KEYBOARD_GAP, maxHeight: "none" }
+    : { top: area.top + area.height / 2, height: "auto", maxHeight };
 }
 
 // ============================================
@@ -124,6 +143,19 @@ export function Modal({
   const isMounted = useIsMounted();
   const isMobile = useIsMobile();
   const y = useMotionValue(0);
+  const contentRef = React.useRef<HTMLDivElement>(null);
+
+  const isBottomSheet = isMobile && mobileBottomSheet;
+  const keyboardArea = useAreaAboveKeyboard(open);
+  const keyboardHeight = keyboardArea?.height;
+
+  // El modal acaba de cambiar de tamaño: el campo donde se escribe tiene que seguir a la vista
+  React.useLayoutEffect(() => {
+    const field = document.activeElement;
+    if (keyboardHeight && field && contentRef.current?.contains(field)) {
+      field.scrollIntoView({ block: "nearest" });
+    }
+  }, [keyboardHeight]);
 
   // Back button handling
   useModalBackButton({
@@ -242,12 +274,17 @@ export function Modal({
             aria-describedby={ariaDescribedBy}
           >
             <motion.div
-              style={isMobile && enableDragToDismiss && mobileBottomSheet ? { y } : {}}
-              initial={isMobile && mobileBottomSheet ? { y: "100%" } : { opacity: 0, scale: 0.95 }}
-              animate={isMobile && mobileBottomSheet ? { y: 0 } : { opacity: 1, scale: 1 }}
-              exit={isMobile && mobileBottomSheet ? { y: "100%" } : { opacity: 0, scale: 0.95 }}
+              ref={contentRef}
+              data-keyboard={keyboardArea ? "open" : undefined}
+              style={{
+                ...(isBottomSheet && enableDragToDismiss ? { y } : {}),
+                ...(keyboardArea ? getKeyboardStyle(keyboardArea, isBottomSheet) : {}),
+              }}
+              initial={isBottomSheet ? { y: "100%" } : { opacity: 0, scale: 0.95 }}
+              animate={isBottomSheet ? { y: 0 } : { opacity: 1, scale: 1 }}
+              exit={isBottomSheet ? { y: "100%" } : { opacity: 0, scale: 0.95 }}
               transition={
-                isMobile && mobileBottomSheet
+                isBottomSheet
                   ? { type: "spring", stiffness: 300, damping: 30 }
                   : { duration: 0.2, ease: "easeOut" }
               }
@@ -266,16 +303,17 @@ export function Modal({
                   variant,
                   mobileMode: mobileBottomSheet ? "bottomSheet" : "centered",
                 }),
-                contentClassName
+                contentClassName,
+                keyboardHeight && keyboardHeight < MIN_FIXED_LAYOUT_HEIGHT && "overflow-auto"
               )}
             >
               {/* Drag Handle (mobile only) */}
-              {isMobile && mobileBottomSheet && enableDragToDismiss && (
+              {isBottomSheet && enableDragToDismiss && (
                 <motion.div
                   onPan={handleDrag}
                   onPanEnd={handleDragEnd}
                   style={{ touchAction: "none" }}
-                  className="w-full py-4 cursor-grab active:cursor-grabbing select-none flex justify-center"
+                  className="w-full py-4 group-data-[keyboard=open]/modal:py-2 cursor-grab active:cursor-grabbing select-none flex justify-center"
                 >
                   <div className={cn(modalDragHandleVariants())} />
                 </motion.div>
@@ -308,7 +346,14 @@ export function Modal({
                 ))}
 
               {/* Body */}
-              <ModalBody className={bodyClassName}>{children}</ModalBody>
+              <ModalBody
+                className={cn(
+                  bodyClassName,
+                  keyboardHeight && keyboardHeight < MIN_FIXED_LAYOUT_HEIGHT && "flex-none overflow-visible"
+                )}
+              >
+                {children}
+              </ModalBody>
 
               {/* Footer */}
               {footer !== false &&

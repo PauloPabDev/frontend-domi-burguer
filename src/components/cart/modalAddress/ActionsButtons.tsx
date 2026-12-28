@@ -10,7 +10,7 @@ const ActionsButtons = ({
   handleConfirm: () => Promise<void>;
 }): React.ReactNode => {
   return (
-    <div className="flex px-[20px] w-full gap-7 pb-[24px] justify-center lg:justify-between mt-[16px] lg:px-[45px] lg:mt-[32px]">
+    <div className="flex px-[20px] w-full gap-7 pb-[24px] justify-center lg:justify-between mt-[16px] lg:px-[45px] lg:mt-[32px] group-data-[keyboard=open]/modal:mt-0 group-data-[keyboard=open]/modal:pb-0">
       <Button
         type="button"
         variant="outline"
