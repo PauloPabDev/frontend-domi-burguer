@@ -1,4 +1,4 @@
-export type PropertyType = 'house' | 'building' | 'urbanization' | 'office';
+export type PropertyType = 'house' | 'building' | 'urbanization' | 'office' | 'hotel';
 
 /**
  * Interfaz para representar la estructura de una Ubicación.

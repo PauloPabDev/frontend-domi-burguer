@@ -1,6 +1,6 @@
 import { Kitchen } from "./kitchens";
 
-export type PropertyType = 'house' | 'building' | 'urbanization' | 'office';
+export type PropertyType = 'house' | 'building' | 'urbanization' | 'office' | 'hotel';
 
 export interface Coordinates {
   lat: number;

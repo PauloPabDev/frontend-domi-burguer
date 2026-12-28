@@ -12,6 +12,7 @@ import {
   Building2,
   Trees,
   Briefcase,
+  BedDouble,
   MessageSquare,
   Clock,
   Camera,
@@ -42,6 +43,7 @@ const PROPERTY_ICONS: Record<PropertyType, React.ReactNode> = {
   building: <Building2 size={13} />,
   urbanization: <Trees size={13} />,
   office: <Briefcase size={13} />,
+  hotel: <BedDouble size={13} />,
 };
 
 const PROPERTY_LABELS: Record<PropertyType, string> = {
@@ -49,6 +51,7 @@ const PROPERTY_LABELS: Record<PropertyType, string> = {
   building: 'Edificio',
   urbanization: 'Urbanización',
   office: 'Oficina',
+  hotel: 'Hotel',
 };
 
 interface AddressSheetProps {
