@@ -19,6 +19,7 @@ export const modalOverlayVariants = cva([
 
 export const modalContentVariants = cva(
   [
+    "group/modal", // data-keyboard="open" mientras el teclado del celular está abierto (Modal.tsx)
     "fixed",
     "z-[500]",
     "bg-background",
@@ -47,7 +48,7 @@ export const modalContentVariants = cva(
           // Mobile: bottom sheet
           "bottom-0 left-0 right-0",
           "rounded-t-2xl",
-          "max-h-[90dvh]", // dvh respeta el teclado virtual en iOS
+          "max-h-[90dvh]", // no cuenta el teclado: de eso se encarga useAreaAboveKeyboard
           "pb-[env(safe-area-inset-bottom)]", // Safe area para iPhone con notch
           // Desktop: centered
           "sm:bottom-auto sm:left-1/2 sm:top-1/2",
@@ -61,7 +62,7 @@ export const modalContentVariants = cva(
           "-translate-x-1/2 -translate-y-1/2",
           "rounded-2xl",
           "w-[calc(100%-2rem)]",
-          "max-h-[calc(100dvh-2rem)]", // dvh para iOS
+          "max-h-[calc(100dvh-2rem)]",
         ],
       },
     },
@@ -91,7 +92,7 @@ export const modalContentVariants = cva(
 // HEADER VARIANTS
 // ============================================
 
-export const modalHeaderVariants = cva(["flex flex-col", "px-6 pt-6", "sm:px-8 sm:pt-8"], {
+export const modalHeaderVariants = cva(["flex flex-col", "px-6 pt-6", "sm:px-8 sm:pt-8", "group-data-[keyboard=open]/modal:pt-2"], {
   variants: {
     variant: {
       default: "text-left",
@@ -159,6 +160,7 @@ export const modalFooterVariants = cva(
     "border-t border-neutral-black-10",
     "px-6 py-4",
     "sm:px-8 sm:py-5",
+    "group-data-[keyboard=open]/modal:py-2",
     "bg-white/90 backdrop-blur",
     "supports-[backdrop-filter]:bg-white/60",
   ],
@@ -173,7 +175,14 @@ export const modalFooterVariants = cva(
       mobileDirection: {
         row: "flex flex-row gap-3",
         column: "flex flex-col gap-3",
-        "column-reverse": "flex flex-col-reverse gap-3 sm:flex-row",
+        "column-reverse": [
+          "flex flex-col-reverse gap-3 sm:flex-row",
+          // Con teclado, los botones van en una fila para dejarles alto a los campos
+          "max-sm:group-data-[keyboard=open]/modal:flex-row",
+          "max-sm:group-data-[keyboard=open]/modal:*:flex-1",
+          "max-sm:group-data-[keyboard=open]/modal:*:min-w-0",
+          "max-sm:group-data-[keyboard=open]/modal:*:px-2",
+        ],
       },
     },
     defaultVariants: {
@@ -190,6 +199,7 @@ export const modalFooterVariants = cva(
 export const modalCloseButtonVariants = cva([
   "absolute",
   "top-4 right-4 sm:top-6 sm:right-6",
+  "group-data-[keyboard=open]/modal:top-2",
   "p-2",
   "rounded-full",
   "text-neutral-black-50",
