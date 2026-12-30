@@ -17,6 +17,8 @@ import {
   SocketMessage,
 } from '@/types/paymentChangeRequest';
 import { PointsGrantRequest, PointsGrantRequestInput, PointsGrantRequestResult } from '@/types/pointsGrantRequest';
+import { CajaCloseRequestMessage } from '@/types/caja';
+import { CajaService } from '@/services/cajaService';
 import { useAuth } from '@/contexts/AuthContext';
 import { normalizeSocketOrder, normalizeSocketOrders } from '@/utils/normalizeSocketOrder';
 import {
@@ -71,6 +73,10 @@ interface SocketContextType {
   requestPointsGrant: (input: PointsGrantRequestInput) => Promise<{ requestId: string; adminsOnline: number }>;
   /** Admin aprueba (el backend suma los puntos) o rechaza una solicitud de puntos */
   resolvePointsRequest: (requestId: string, resolution: PaymentChangeResolution) => Promise<void>;
+  /** Cierres de caja que esperan al administrador (se guardan en la base). Solo les llegan a los admins. */
+  cashCloseRequests: CajaCloseRequestMessage[];
+  /** Admin autoriza o rechaza un cierre de caja (por REST; el socket avisa a los demás) */
+  resolveCashCloseRequest: (requestId: string, resolution: PaymentChangeResolution, note?: string) => Promise<void>;
 }
 
 const SocketContext = createContext<SocketContextType | undefined>(undefined);
@@ -113,6 +119,7 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({
   const [courierLocations, setCourierLocations] = useState<CourierLocation[]>([]);
   const [paymentRequests, setPaymentRequests] = useState<PaymentChangeRequest[]>([]);
   const [pointsRequests, setPointsRequests] = useState<PointsGrantRequest[]>([]);
+  const [cashCloseRequests, setCashCloseRequests] = useState<CajaCloseRequestMessage[]>([]);
   const orderIdsRef = useRef<Set<string>>(new Set());
   const courierAssignedIdsRef = useRef<Set<string>>(new Set());
 
@@ -232,6 +239,15 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({
       setPointsRequests((prev) => prev.filter((r) => r.id !== requestId));
     },
     [emitWithAck]
+  );
+
+  const resolveCashCloseRequest = useCallback(
+    async (requestId: string, resolution: PaymentChangeResolution, note?: string) => {
+      if (!user) throw new Error('Tu sesión no es válida, recarga la página');
+      await CajaService.resolveRequest(await user.getIdToken(), requestId, resolution, note);
+      setCashCloseRequests((prev) => prev.filter((r) => r.requestId !== requestId));
+    },
+    [user]
   );
 
   const reconnect = useCallback(() => {
@@ -480,7 +496,38 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({
         return;
       }
 
-      // Respuesta a una solicitud (de pago o de puntos) que hizo este usuario
+      // Cierres de caja: se guardan en la base y llegan otra vez al conectarse (replay)
+      if (msg.type === 'cashCloseRequest') {
+        const request = msg.data as CajaCloseRequestMessage;
+        setCashCloseRequests((prev) => (prev.some((r) => r.requestId === request.requestId) ? prev : [...prev, request]));
+        if (!request.replay) {
+          playOrderNotification();
+          addToast({ title: 'Cierre de caja por autorizar', description: msg.message, color: 'warning', timeout: 8000 });
+        }
+        return;
+      }
+
+      if (msg.type === 'cashCloseRequestResolved') {
+        const { requestId } = msg.data as CajaCloseRequestMessage;
+        setCashCloseRequests((prev) => prev.filter((r) => r.requestId !== requestId));
+        return;
+      }
+
+      // Respuesta a una solicitud (de pago, de puntos o de cierre de caja) que hizo este usuario
+      if (msg.type === 'cashCloseRequestResult') {
+        const approved = (msg.data as CajaCloseRequestMessage).status === 'approved';
+        if (approved) playSuccessNotification();
+        else playAlertNotification();
+        addToast({
+          title: approved ? 'Cierre de caja autorizado' : 'Cierre de caja rechazado',
+          description: msg.message,
+          color: approved ? 'success' : 'danger',
+          timeout: 8000,
+        });
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('caja:resolved'));
+        return;
+      }
+
       if (msg.type === 'paymentChangeRequestResult' || msg.type === 'pointsGrantRequestResult') {
         const approved = (msg.data as PaymentChangeRequestResult | PointsGrantRequestResult).resolution === 'approve';
         if (approved) playSuccessNotification();
@@ -614,6 +661,8 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({
         pointsRequests,
         requestPointsGrant,
         resolvePointsRequest,
+        cashCloseRequests,
+        resolveCashCloseRequest,
       }}
     >
       {children}
