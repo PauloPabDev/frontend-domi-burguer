@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { ChevronDown, Loader2, Minus, Plus } from 'lucide-react';
 import { usePointsHistory } from '@/hooks/usePointsHistory';
 import { useUserProfile } from '@/hooks/useUserProfile';
-import { POINT_FLOW_TYPES, POINT_TYPE_LABELS, Point, RECEPTION_DAILY_POINTS_LIMIT } from '@/types/points';
+import { POINT_FLOW_TYPES, POINT_TYPE_LABELS, Point } from '@/types/points';
 import { cn } from '@/lib/utils';
+import { useBusinessSetting } from '@/store/businessSettingsStore';
 import { AddPointsButton } from './AddPointsButton';
 
 const formatDateTime = (point: Point) =>
@@ -26,6 +27,7 @@ interface UserPointsPanelProps {
 /** Asignar puntos + historial desplegable de un usuario. Para recepción y admin. */
 export function UserPointsPanel({ userId, userName, onAdded }: UserPointsPanelProps) {
   const { userProfile } = useUserProfile();
+  const dailyLimit = useBusinessSetting('points.receptionDailyLimit');
   const isAdmin = userProfile?.roles?.includes('admin') ?? false;
   const { points, loading, error, refetch, givenToday } = usePointsHistory(userId);
   const [open, setOpen] = useState(false);
@@ -43,7 +45,7 @@ export function UserPointsPanel({ userId, userName, onAdded }: UserPointsPanelPr
             'Sin tope diario (admin)'
           ) : (
             <>
-              Hoy: <span className="font-semibold text-neutral-black-80">{givenToday}/{RECEPTION_DAILY_POINTS_LIMIT}</span> pts dados
+              Hoy: <span className="font-semibold text-neutral-black-80">{givenToday}/{dailyLimit}</span> pts dados
             </>
           )}
         </p>

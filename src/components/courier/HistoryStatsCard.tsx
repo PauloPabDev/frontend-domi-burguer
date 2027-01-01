@@ -5,9 +5,10 @@ import { useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import { CourierStats } from '@/types/courier';
 import { formatCOP } from '@/components/ui/OrderItemsList';
+import { useBusinessSetting } from '@/store/businessSettingsStore';
 
-const GOAL = 80_000;
-const VIBRATE_THRESHOLD = 70_000;
+// La tarjeta vibra al llegar a esta parte de la meta (70.000 de 80.000)
+const NEAR_GOAL = 7 / 8;
 
 interface StatItemProps {
   icon: React.ReactNode;
@@ -47,6 +48,7 @@ function fireConfetti() {
 
 export function HistoryStatsCard({ stats, day }: HistoryStatsCardProps) {
   const goalReachedRef = useRef(false);
+  const goal = useBusinessSetting('couriers.dailyGoal');
 
   const dayLabel = day.toLocaleDateString('es-CO', {
     weekday: 'long',
@@ -54,8 +56,8 @@ export function HistoryStatsCard({ stats, day }: HistoryStatsCardProps) {
     month: 'long',
   });
 
-  const isNearGoal = stats.earnings >= VIBRATE_THRESHOLD && stats.earnings < GOAL;
-  const isGoalReached = stats.earnings >= GOAL;
+  const isNearGoal = stats.earnings >= goal * NEAR_GOAL && stats.earnings < goal;
+  const isGoalReached = stats.earnings >= goal;
 
   useEffect(() => {
     if (isGoalReached && !goalReachedRef.current) {

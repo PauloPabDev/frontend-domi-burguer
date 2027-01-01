@@ -4,13 +4,10 @@ import { useEffect, useState } from 'react';
 import { Clock } from 'lucide-react';
 import { OrderStatus } from '@/types/orders';
 import { cn } from '@/lib/utils';
+import { useBusinessSetting } from '@/store/businessSettingsStore';
 
 // Estados en los que el tiempo transcurrido sigue siendo relevante
 const TIMED_STATUSES: OrderStatus[] = ['fresh', 'preparing', 'ready_for_pickup', 'dispatched'];
-
-// Umbrales (minutos) para colorear el tiempo transcurrido
-const ELAPSED_WARN_MIN = 20;
-const ELAPSED_LATE_MIN = 35;
 
 function useElapsedMinutes(createdAt: string, active: boolean) {
   const getMinutes = () => Math.max(0, Math.floor((Date.now() - new Date(createdAt).getTime()) / 60_000));
@@ -33,10 +30,12 @@ interface OrderElapsedTimeProps {
   className?: string;
 }
 
-/** Minutos desde que se creó la orden; ámbar a los 20 min y rojo a los 35. Oculto en estados finales. */
+/** Minutos desde que se creó la orden; ámbar y rojo según los minutos de la configuración del negocio. Oculto en estados finales. */
 export function OrderElapsedTime({ createdAt, status, className }: OrderElapsedTimeProps) {
   const active = TIMED_STATUSES.includes(status);
   const elapsed = useElapsedMinutes(createdAt, active);
+  const warnMinutes = useBusinessSetting('orders.warnMinutes');
+  const lateMinutes = useBusinessSetting('orders.lateMinutes');
 
   if (!active) return null;
 
@@ -44,9 +43,9 @@ export function OrderElapsedTime({ createdAt, status, className }: OrderElapsedT
     <span
       className={cn(
         'flex items-center gap-0.5 font-bold',
-        elapsed >= ELAPSED_LATE_MIN
+        elapsed >= lateMinutes
           ? 'text-primary-red'
-          : elapsed >= ELAPSED_WARN_MIN
+          : elapsed >= warnMinutes
             ? 'text-amber-600'
             : 'text-neutral-black-100',
         className,

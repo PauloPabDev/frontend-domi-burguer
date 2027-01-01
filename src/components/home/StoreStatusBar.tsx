@@ -8,17 +8,22 @@ import { getKitchenStatusLabel, TONE_STYLES } from "@/utils/kitchenStatusLabel";
 import { parseOpeningHours } from "@/utils/openingHoursParser";
 import { KitchenHoursCard } from "@/components/kitchen/KitchenHoursCard";
 
-/** Estado y horario de cada cocina (se muestra en /horarios): «Cerrado · abrimos hoy a las 4:30 PM», «Cerramos en 8 min». */
-export function StoreStatusBar() {
+/**
+ * Estado y horario de cada cocina (se muestra en /horarios): «Cerrado · abrimos hoy a las 4:30 PM», «Cerramos en 8 min».
+ * `fallback` es el horario escrito a mano: solo sale si la API no contesta o ninguna cocina tiene horario.
+ */
+export function StoreStatusBar({ fallback }: { fallback?: React.ReactNode }) {
   const { statuses, nowMs } = useKitchensStatus();
-  const [showHours, setShowHours] = useState(false);
+  const [showHours, setShowHours] = useState(true);
 
   const parsedHours = useMemo(
     () => statuses.map((s) => ({ id: s.id, name: s.name, hours: parseOpeningHours(s.openingHours) })),
     [statuses],
   );
 
-  if (statuses.length === 0) return null;
+  if (statuses.length === 0) return fallback;
+
+  const hasHours = parsedHours.some((k) => k.hours.schedules.length > 0);
 
   const showName = statuses.length > 1;
 
@@ -39,7 +44,9 @@ export function StoreStatusBar() {
         })}
       </div>
 
-      <button
+      {!hasHours && fallback}
+
+      {hasHours && <button
         type="button"
         onClick={() => setShowHours((v) => !v)}
         aria-expanded={showHours}
@@ -47,9 +54,9 @@ export function StoreStatusBar() {
       >
         {showHours ? "Ocultar horarios" : "Ver horarios"}
         <ChevronDown size={14} className={cn("transition-transform", showHours && "rotate-180")} />
-      </button>
+      </button>}
 
-      {showHours && (
+      {hasHours && showHours && (
         <div className="w-full max-w-md flex flex-col gap-3">
           {parsedHours.map((k) => (
             <div key={k.id} className="flex flex-col gap-1">

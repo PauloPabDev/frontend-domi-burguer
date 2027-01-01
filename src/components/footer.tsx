@@ -10,9 +10,12 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useConsentStore } from "@/store/consentStore";
+import { whatsappUrl } from "@/lib/businessSettings";
+import { useBusinessSetting } from "@/store/businessSettingsStore";
 
 export const Footer = () => {
   const openCookieSettings = useConsentStore((s) => s.openSettings);
+  const phone = useBusinessSetting("contact.whatsapp");
   const clickCount = useRef(0);
   const yearClickCount = useRef(0);
   const [showAdminLink, setShowAdminLink] = useState(false);
@@ -91,7 +94,7 @@ export const Footer = () => {
             </Link>
           ))}
           <Link
-            href={`https://wa.me/573506186772?text=${encodeURIComponent("¡Hola! me gustaria contratar sus servicios para un evento😊")}`}
+            href={whatsappUrl(phone, "¡Hola! me gustaria contratar sus servicios para un evento😊")}
             target="_blank"
             rel="noopener noreferrer"
             data-umami-event="footer_events_whatsapp_clicked"
@@ -135,7 +138,7 @@ export const Footer = () => {
             </Button>
           </Link>
           <Link
-            href={`https://wa.me/573506186772?text=${encodeURIComponent("Hola, estaba en la página de Domi Burguer y quiero más información")}`}
+            href={whatsappUrl(phone, "Hola, estaba en la página de Domi Burguer y quiero más información")}
             target="_blank"
             rel="noopener noreferrer"
             data-umami-event="footer_whatsapp_clicked"

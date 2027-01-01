@@ -8,9 +8,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useSocket } from '@/contexts/SocketContext';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { PointsService } from '@/services/pointsService';
-import { POINT_TYPES, PointType, RECEPTION_DAILY_POINTS_LIMIT } from '@/types/points';
+import { POINT_TYPES, PointType } from '@/types/points';
 import { cn } from '@/lib/utils';
 import { notify } from '@/utils/notify';
+import { useBusinessSetting } from '@/store/businessSettingsStore';
 
 const MAX_DESCRIPTION = 255; // límite de la API
 const MIN_DESCRIPTION = 3;
@@ -34,6 +35,7 @@ export function AddPointsButton({ userId, userName, givenToday, onAdded }: AddPo
   const { user } = useAuth();
   const { userProfile } = useUserProfile();
   const { requestPointsGrant } = useSocket();
+  const dailyLimit = useBusinessSetting('points.receptionDailyLimit');
   const [open, setOpen] = useState(false);
   const [points, setPoints] = useState('');
   const [description, setDescription] = useState('');
@@ -43,10 +45,10 @@ export function AddPointsButton({ userId, userName, givenToday, onAdded }: AddPo
   const amount = Number(points);
   // recepción solo puede dar hasta el tope diario por cliente; lo demás lo aprueba un admin
   const isAdmin = userProfile?.roles?.includes('admin') ?? false;
-  const remaining = Math.max(0, RECEPTION_DAILY_POINTS_LIMIT - givenToday);
+  const remaining = Math.max(0, dailyLimit - givenToday);
   const needsApproval = !isAdmin && amount > remaining;
   // al admin nada lo frena, pero se le recuerda que ya se le dieron puntos de sobra a este cliente hoy
-  const adminOverLimit = isAdmin && givenToday + amount > RECEPTION_DAILY_POINTS_LIMIT;
+  const adminOverLimit = isAdmin && givenToday + amount > dailyLimit;
   const valid = Number.isInteger(amount) && amount >= 1 && description.trim().length >= MIN_DESCRIPTION;
 
   const handleOpenChange = (next: boolean) => {
@@ -146,7 +148,7 @@ export function AddPointsButton({ userId, userName, givenToday, onAdded }: AddPo
             <ShieldAlert size={14} className="mt-0.5 shrink-0" />
             <p>
               ¿Estás seguro? Hoy ya se le dieron {givenToday} pts a este cliente (el tope diario de recepción es{' '}
-              {RECEPTION_DAILY_POINTS_LIMIT}); con estos serían {givenToday + amount}. Puedes asignarlos igual, solo
+              {dailyLimit}); con estos serían {givenToday + amount}. Puedes asignarlos igual, solo
               verifica que no sea un abuso de puntos.
             </p>
           </div>
@@ -156,7 +158,7 @@ export function AddPointsButton({ userId, userName, givenToday, onAdded }: AddPo
           <div role="status" className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
             <ShieldAlert size={14} className="mt-0.5 shrink-0" />
             <p>
-              Hoy ya le diste {givenToday} de {RECEPTION_DAILY_POINTS_LIMIT} pts a este cliente
+              Hoy ya le diste {givenToday} de {dailyLimit} pts a este cliente
               {remaining > 0 ? ` (te quedan ${remaining})` : ''}. Para dar {amount} pts se enviará una solicitud a un
               administrador y los puntos se suman cuando la apruebe.
             </p>

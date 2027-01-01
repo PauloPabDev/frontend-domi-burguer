@@ -5,6 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { SpikesIcon } from "@/components/ui/icons";
 import { InstagramEmbed } from "@/components/InstagramEmbed";
 import { metadataConfig } from "../metadata";
+import { getPublicSettings } from "@/lib/publicSettings";
 
 const TITLE = "Código de referido: cómo obtenerlo y usarlo";
 const DESCRIPTION =
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
   twitter: { ...metadataConfig.twitter, title: TITLE, description: DESCRIPTION },
 };
 
-const steps = [
+const buildSteps = (pointsPerReferral: number) => [
   {
     name: "Obtén tu código",
     text: "Haz al menos un pedido en domiburguer.com con tu cuenta de Google y tu número de celular verificado. Después entra a «Códigos» y crea tu código: de 3 a 12 letras o números. Elígelo bien, porque es único y no se puede cambiar.",
@@ -32,7 +33,7 @@ const steps = [
   },
   {
     name: "Tu amigo lo usa en su primer pedido",
-    text: "Tu amigo se registra en domiburguer.com, verifica su celular, arma su pedido y en el carrito escribe tu código en «Código de referido». Si entró por tu enlace, el código ya queda guardado. ¡Listo! Papas gratis para tu amigo y 65 Domi puntos para ti.",
+    text: `Tu amigo se registra en domiburguer.com, verifica su celular, arma su pedido y en el carrito escribe tu código en «Código de referido». Si entró por tu enlace, el código ya queda guardado. ¡Listo! Papas gratis para tu amigo y ${pointsPerReferral} Domi puntos para ti.`,
     link: { href: "/", label: "Ver el menú" },
   },
 ];
@@ -44,7 +45,7 @@ const conditions = [
   "Cada persona puede crear un único código de referido.",
 ];
 
-const jsonLd = {
+const buildJsonLd = (steps: ReturnType<typeof buildSteps>) => ({
   "@context": "https://schema.org",
   "@type": "HowTo",
   name: "Cómo obtener y usar el código de referido de Domi Burguer",
@@ -56,12 +57,16 @@ const jsonLd = {
     name: step.name,
     text: step.text,
   })),
-};
+});
 
-export default function ReferidosPage() {
+export default async function ReferidosPage() {
+  const settings = await getPublicSettings();
+  const pointsPerReferral = settings["points.perReferral"];
+  const steps = buildSteps(pointsPerReferral);
+
   return (
     <main className="mt-8 lg:mt-[130px] min-h-[60vh] pb-16">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(buildJsonLd(steps)) }} />
 
       <div className="max-w-2xl mx-auto flex flex-col gap-8">
         <header className="text-center flex flex-col items-center gap-3">
@@ -73,7 +78,7 @@ export default function ReferidosPage() {
           </h1>
           <p className="text-neutral-black-60 leading-relaxed">
             Invita a tus amigos: ellos reciben una porción de <strong>papas GRATIS</strong> en su primer pedido y tú
-            ganas <strong>65 Domi puntos</strong> por cada uno. Con 199 Domi puntos te regalamos un combo.
+            ganas <strong>{pointsPerReferral} Domi puntos</strong> por cada uno. Con {settings["prizes.pointsRequired"]} Domi puntos te regalamos un combo.
           </p>
         </header>
 

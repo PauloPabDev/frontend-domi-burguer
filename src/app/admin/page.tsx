@@ -1,7 +1,7 @@
 "use client";
 
 import Link from 'next/link';
-import { Users, ChefHat, ShieldCheck, Package, Activity, ClipboardList, Megaphone, BellRing } from 'lucide-react';
+import { Users, ChefHat, ShieldCheck, Package, Activity, ClipboardList, Megaphone, BellRing, SlidersHorizontal } from 'lucide-react';
 
 const CARDS = [
   {
@@ -31,6 +31,13 @@ const CARDS = [
     title: 'Productos',
     description: 'Ver y editar productos del menú',
     color: 'bg-orange-50 text-orange-600',
+  },
+  {
+    href: '/admin/configuracion',
+    Icon: SlidersHorizontal,
+    title: 'Configuración',
+    description: 'Cambiar el valor del domicilio, los puntos, los premios y otros valores del negocio',
+    color: 'bg-amber-50 text-amber-600',
   },
   {
     href: '/admin/monitoreo',
