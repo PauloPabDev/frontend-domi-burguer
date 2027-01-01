@@ -13,15 +13,19 @@ export default function HorariosPage() {
                         HORARIOS
                     </h2>
 
-                    <StoreStatusBar />
+                    <StoreStatusBar
+                        fallback={
+                            <>
+                                <p className="text-xl text-neutral-700 leading-relaxed mb-4">
+                                    Nuestro servicio es de lunes a sábado de 4:30 p.m a 10:00 p.m
+                                </p>
 
-                    <p className="text-xl text-neutral-700 leading-relaxed mb-4">
-                        Nuestro servicio es de lunes a sábado de 4:30 p.m a 10:00 p.m
-                    </p>
-
-                    <p className="text-lg text-neutral-600 mb-8">
-                        Los domingos es nuestro día de descanso 😊✨
-                    </p>
+                                <p className="text-lg text-neutral-600 mb-8">
+                                    Los domingos es nuestro día de descanso 😊✨
+                                </p>
+                            </>
+                        }
+                    />
 
                     <div className="flex justify-center">
                         <Button

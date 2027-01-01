@@ -2,17 +2,19 @@
 
 import Link from "next/link";
 import { WhatsAppIcon } from "@/components/ui/icons";
+import { whatsappUrl } from "@/lib/businessSettings";
+import { useBusinessSetting } from "@/store/businessSettingsStore";
 
 interface OrderWhatsAppHelpProps {
     orderNumber: string;
 }
 
 export function OrderWhatsAppHelp({ orderNumber }: OrderWhatsAppHelpProps) {
-    const message = encodeURIComponent(`Hola, tengo una duda sobre mi pedido N° ${orderNumber}`);
+    const phone = useBusinessSetting("contact.whatsapp");
 
     return (
         <Link
-            href={`https://wa.me/573506186772?text=${message}`}
+            href={whatsappUrl(phone, `Hola, tengo una duda sobre mi pedido N° ${orderNumber}`)}
             target="_blank"
             rel="noopener noreferrer"
             data-umami-event="order_detail_whatsapp_clicked"

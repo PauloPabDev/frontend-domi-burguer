@@ -9,11 +9,13 @@ import { Loader2, Gift, ArrowRight, QrCode, Users } from "lucide-react";
 import { track } from "@/utils/analytics";
 import { QRShare } from "@/components/QRShare";
 import { SpikesIcon } from "@/components/ui/icons";
+import { useBusinessSetting } from "@/store/businessSettingsStore";
 
 export default function ReferralPage() {
     const params = useParams();
     const router = useRouter();
     const codeParam = params.code as string;
+    const pointsPerReferral = useBusinessSetting("points.perReferral");
 
     const [code, setCode] = useState<Code | null>(null);
     const [loading, setLoading] = useState(true);
@@ -112,7 +114,7 @@ export default function ReferralPage() {
             label: 'En la parte inferior encuentra "Código de referido" e inserta el código que creaste.',
         },
         {
-            label: "¡Y listo! Papas GRATIS para tu referido y 65 Domi puntos más cerca de reclamar tu combo.",
+            label: `¡Y listo! Papas GRATIS para tu referido y ${pointsPerReferral} Domi puntos más cerca de reclamar tu combo.`,
             highlight: true,
             number: false
         },

@@ -29,8 +29,7 @@ export const POINT_TYPE_LABELS: Record<string, string> = {
     redeem: 'Canje',
 };
 
-/** Puntos manuales (regalo/corrección) que recepción puede dar a un cliente por día. Espejo de PointsEquivalence.RECEPTION_DAILY_LIMIT del backend, que es quien lo exige. */
-export const RECEPTION_DAILY_POINTS_LIMIT = 20;
+/** Los que cuentan para el tope diario de recepción (`points.receptionDailyLimit`, que exige la API) */
 export const MANUAL_POINT_TYPES: string[] = [POINT_TYPES.GIFT, POINT_TYPES.CORRECTION];
 
 export type PointStatus = (typeof POINT_STATUS)[keyof typeof POINT_STATUS];

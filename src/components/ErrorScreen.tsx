@@ -3,13 +3,17 @@
 import { ArrowLeft, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WhatsAppIcon } from "@/components/ui/icons";
+import { whatsappUrl } from "@/lib/businessSettings";
+import { useBusinessSetting } from "@/store/businessSettingsStore";
 
 // Pantalla de error con la estética de Domi Burguer (usada por error.tsx y global-error.tsx)
 export function ErrorScreen({ digest }: { digest?: string }) {
+    const phone = useBusinessSetting("contact.whatsapp");
+
     // Se arma al hacer clic (no en el render) porque este componente también puede renderizarse en el servidor
     const handleReport = () => {
         const text = `Hola, me salió un error en la página ${window.location.pathname}${digest ? ` (código ${digest})` : ""}`;
-        window.open(`https://wa.me/573506186772?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+        window.open(whatsappUrl(phone, text), "_blank", "noopener,noreferrer");
     };
 
     return (

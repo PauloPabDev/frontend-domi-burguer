@@ -14,6 +14,7 @@ import { PushCampaignClickTracker } from "@/components/pwa/PushCampaignClickTrac
 import { Suspense } from "react";
 import { PromoCodeDetector } from "@/components/promo/PromoCodeDetector";
 import { LayoutShell } from "@/components/LayoutShell";
+import { BusinessSettingsSync } from "@/components/BusinessSettingsSync";
 
 const montserrat = Montserrat({
   subsets: ['latin'],
@@ -45,6 +46,7 @@ export default function RootLayout({
       </head>
       <body className={montserrat.variable}>
         <AuthProvider>
+          <BusinessSettingsSync />
           <PushSubscriptionSync />
           <PushCampaignClickTracker />
           <ProductsProvider>

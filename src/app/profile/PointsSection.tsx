@@ -15,6 +15,7 @@ import { Modal } from "@/components/ui/modal";
 import { addToast } from "@heroui/toast";
 import { copyToClipboard } from "@/utils/clipboard";
 import { formatFirebaseTimestamp } from "@/utils/dateFormatters";
+import { useBusinessSetting } from "@/store/businessSettingsStore";
 
 export function PointsSection() {
     const { userProfile, loading: loadingProfile } = useUserProfile();
@@ -28,6 +29,7 @@ export function PointsSection() {
 
     const loading = loadingProfile || loadingPoints;
     const balance = userProfile?.pointsBalance ?? 0;
+    const prizePoints = useBusinessSetting("prizes.pointsRequired");
 
     const handleClaim = async () => {
         if (!user) return;
@@ -92,7 +94,7 @@ export function PointsSection() {
                     </div>
 
                     {/* Banner para reclamar combo gratis */}
-                    {!loading && balance >= 199 && !claimedCode && (
+                    {!loading && balance >= prizePoints && !claimedCode && (
                         <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between gap-3">
                             <div className="flex items-center gap-2">
                                 <Trophy className="w-5 h-5 text-amber-600 flex-shrink-0" />

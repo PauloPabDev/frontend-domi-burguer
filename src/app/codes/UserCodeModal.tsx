@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { modalErrorVariants } from "@/components/ui/modal/variants";
 import { cn } from "@/lib/utils";
+import { useBusinessSetting } from "@/store/businessSettingsStore";
 
 interface UserCodeModalProps {
   isOpen: boolean;
@@ -20,6 +21,8 @@ const MAX_CODE_LENGTH = 12;
 
 export function UserCodeModal({ isOpen, onClose, onSuccess }: UserCodeModalProps) {
   const { user } = useAuth();
+  const pointsPerReferral = useBusinessSetting("points.perReferral");
+  const prizePoints = useBusinessSetting("prizes.pointsRequired");
   const [code, setCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,7 +116,7 @@ export function UserCodeModal({ isOpen, onClose, onSuccess }: UserCodeModalProps
 
         <div className="p-3 bg-neutral-50 rounded-lg text-sm text-neutral-600">
           <p>
-            La persona que use tu Código de referido obtiene una porción de papas GRATIS y tu 65 Domi puntos (con 199 Domi puntos te regalamos un combo)
+            La persona que use tu Código de referido obtiene una porción de papas GRATIS y tú {pointsPerReferral} Domi puntos (con {prizePoints} Domi puntos te regalamos un combo)
           </p>
         </div>
 

@@ -16,6 +16,7 @@ import {
   Megaphone,
   Package,
   PlusCircle,
+  SlidersHorizontal,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -74,6 +75,7 @@ export const NAV_CONFIG: Record<NavRole, NavEntry[]> = {
     { key: 'productos', label: 'Productos', Icon: Package, group: 'Catálogo', description: 'Menú y precios', href: '/admin/productos' },
     { key: 'caja', label: 'Caja', Icon: Wallet, group: 'Operación', description: 'Cuentas, bases, límites y cierres', href: '/admin/caja' },
     { key: 'cocinas', label: 'Cocinas', Icon: ChefHat, group: 'Catálogo', description: 'Sedes registradas', href: '/admin/cocinas' },
+    { key: 'configuracion', label: 'Configuración', short: 'Valores', Icon: SlidersHorizontal, group: 'Catálogo', description: 'Domicilio, puntos, premios y otros valores del negocio', href: '/admin/configuracion' },
     { key: 'usuarios', label: 'Usuarios', Icon: Users, group: 'Personas y avisos', description: 'Roles y cocinas asignadas', href: '/admin/usuarios' },
     { key: 'avisos', label: 'Avisos', Icon: Megaphone, group: 'Personas y avisos', description: 'Modales y promociones', href: '/admin/avisos' },
     { key: 'notificaciones', label: 'Notificaciones', short: 'Push', Icon: BellRing, group: 'Personas y avisos', description: 'Push por segmento', href: '/admin/notificaciones' },
