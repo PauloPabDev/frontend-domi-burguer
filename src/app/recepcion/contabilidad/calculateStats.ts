@@ -1,4 +1,5 @@
 import { WorkerOrder } from '@/types/worker';
+import { calculatePendingMoney, isDeadOrder, PendingMoney } from './pendingMoney';
 
 export interface ProductStat {
   name: string;
@@ -39,7 +40,9 @@ export interface PaymentMethodStat {
 export interface ContabilidadStats {
   totalSales: number;
   totalInvoiced: number;
+  /** Sin contar cancelados, eliminados ni devueltos */
   totalNotInvoiced: number;
+  pendingMoney: PendingMoney;
   totalProductsSold: number;
   deliveryCount: number;
   totalDeliveryCost: number;
@@ -157,7 +160,8 @@ export const calculateStats = (orders: WorkerOrder[]): ContabilidadStats => {
   return {
     totalSales,
     totalInvoiced: invoiced.length,
-    totalNotInvoiced: orders.length - invoiced.length,
+    totalNotInvoiced: orders.filter((o) => !isDeadOrder(o) && o.status !== 'invoiced').length,
+    pendingMoney: calculatePendingMoney(orders),
     totalProductsSold,
     deliveryCount,
     totalDeliveryCost,
