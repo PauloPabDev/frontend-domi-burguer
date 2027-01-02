@@ -8,6 +8,7 @@ import { useKitchenSelector } from '@/hooks/kitchen/useKitchenSelector';
 import { useKitchenCoordinates } from '@/hooks/kitchen/useKitchenCoordinates';
 import { useCourierDevicePhotos } from '@/hooks/reception/useCourierDevicePhotos';
 import { MultiMarkerMap, MapMarker } from '@/components/map/MultiMarkerMap';
+import { kitchenMarkers } from '@/components/map/kitchenMarkers';
 import { RecepcionOrderCard } from '@/components/recepcion/RecepcionOrderCard';
 import { CourierFilterPanel } from '@/components/recepcion/CourierFilterPanel';
 import { CourierDetailPopover } from '@/components/recepcion/CourierDetailPopover';
@@ -115,12 +116,7 @@ export default function RecepcionMapaPage() {
       })
     : [];
 
-  const kitchenMarkers: MapMarker[] = kitchens.flatMap((k) => {
-    const position = kitchenCoords.get(k.id);
-    return position ? [{ id: `kitchen-${k.id}`, position, label: k.name, type: 'kitchen' as const }] : [];
-  });
-
-  const markers: MapMarker[] = [...kitchenMarkers, ...orderMarkers, ...courierMarkers];
+  const markers: MapMarker[] = [...kitchenMarkers(kitchens, kitchenCoords), ...orderMarkers, ...courierMarkers];
 
   const kitchenFocus = selectedKitchen ? kitchenCoords.get(selectedKitchen.id) ?? null : null;
 

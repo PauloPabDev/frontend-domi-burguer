@@ -8,6 +8,9 @@ import { BoardStatusBanner, NoSavedOrders } from '@/components/offline/BoardStat
 import { CourierOrderCard } from '@/components/courier/CourierOrderCard';
 import { CourierOrderCardSkeletonSlots } from '@/components/courier/CourierOrderCardSkeleton';
 import { MultiMarkerMap, MapMarker } from '@/components/map/MultiMarkerMap';
+import { kitchenMarkers } from '@/components/map/kitchenMarkers';
+import { useActiveKitchens } from '@/hooks/kitchen/useActiveKitchens';
+import { useKitchenCoordinates } from '@/hooks/kitchen/useKitchenCoordinates';
 import { CourierService } from '@/services/courierService';
 import { OrderStatus } from '@/types/orders';
 import { STATUS_CONFIG } from '@/types/worker';
@@ -20,6 +23,8 @@ export default function DomiciliarioPage() {
   const { user } = useAuth();
   const { orders, boardStatus, ordersReady, ordersSource, keepDetails } = useSocket();
   const enrichedOrders = useEnrichedOrders(orders, undefined, ordersSource, keepDetails);
+  const kitchens = useActiveKitchens();
+  const kitchenCoords = useKitchenCoordinates(kitchens);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -68,7 +73,7 @@ export default function DomiciliarioPage() {
     return () => carousel.removeEventListener('scrollend', handleScrollEnd);
   }, []);
 
-  const markers: MapMarker[] = enrichedOrders
+  const orderMarkers: MapMarker[] = enrichedOrders
     .filter((o) => o.deliveryAddress?.coordinates)
     .map((o) => ({
       id: o.id,
@@ -78,6 +83,8 @@ export default function DomiciliarioPage() {
       avatarUrl: o.client?.photoURL,
       clientName: o.client?.name,
     }));
+  // Los pedidos van primero: el mapa abre en el primer pin de la lista
+  const markers: MapMarker[] = [...orderMarkers, ...kitchenMarkers(kitchens, kitchenCoords)];
 
   const selectedOrder = enrichedOrders.find((o) => o.id === selectedId);
   const selectedCenter = selectedOrder?.deliveryAddress?.coordinates;
