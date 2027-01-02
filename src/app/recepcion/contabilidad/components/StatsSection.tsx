@@ -6,6 +6,7 @@ import type { ContabilidadStats } from '../calculateStats';
 import { formatCOP } from '../utils';
 import { StatCard } from './StatCard';
 import { CourierSummaryCard } from './CourierSummaryCard';
+import { PendingMoneyCard } from './PendingMoneyCard';
 import { PaymentMethodSection } from './PaymentMethodSection';
 import { ProductsSoldSection } from './ProductsSoldSection';
 import { CourierDeliverySection } from './CourierDeliverySection';
@@ -65,6 +66,8 @@ export function StatsSection({ stats, orders }: StatsSectionProps) {
           iconColor="text-violet-600"
         />
       </div>
+
+      <PendingMoneyCard pending={stats.pendingMoney} />
 
       {/* Domicilios: total + desglose por domiciliario (facturado vs. total asignado, sin eliminados) */}
       {courierEntries.length > 0 && (
